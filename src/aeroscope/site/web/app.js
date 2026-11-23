@@ -40,40 +40,40 @@
         "12 validation rules with quarantine and warnings; 0 of 7,057,696 rows rejected, 18,623 flagged",
         "Month-partitioned PostgreSQL, materialised views, SHA-256 provenance for every source file",
         "Retries with backoff, atomic downloads, circuit breaker; automated tests incl. PostgreSQL integration"],
-      talk: "“I treated the data like a production feed: every file is fingerprinted, every row validated, and reruns are safe by design.”" },
+      talk: "I treated the public data like a production feed: every file is fingerprinted, every row is validated, and a rerun can't create duplicates." },
     bsa: { name: "Business Systems Analyst", short: "requirements, KPIs, data-source decisions",
       look: [["#overview", "How the project came to be"], ["#process", "Data quality rules"], ["#dashboard", "KPIs & filters"]],
       skills: ["Turned a business question into measurable KPIs with explicit definitions (operated, completed, OTP, variability)",
         "Evaluated data sources against requirements (licence, access, currency, granularity) and documented the pivot",
         "Wrote a spec with success criteria, non-goals and risks before building",
         "Reconciled every reported figure between SQL and the reporting layer"],
-      talk: "“The original question could not be answered with legitimate data, so I re-scoped to one that could, and kept the engineering.”" },
+      talk: "The fare question couldn't be answered with data I was allowed to use, so I re-scoped to flight operations and kept the pipeline design." },
     ops: { name: "Operations Analyst", short: "peaks, bottlenecks, variability",
       look: [["#dashboard", "Hourly & weekday patterns"], ["#dashboard", "Taxi-out congestion"], ["#dashboard", "Route explorer"]],
       skills: ["Found the 07:00 departure peak, the Saturday dip and airport-specific seasonality (Portland ME 2.3× in summer)",
         "Showed taxi-out drives 45% of within-route duration variance; New York airports are the least predictable",
         "Quantified the jet stream: about 33 minutes on JFK→LAX between January and July"],
-      talk: "“Most of the unpredictability is on the ground, not in the air: taxi-out at congested hubs.”" },
+      talk: "Most of the variation in flight time happens on the ground: taxi-out at congested hubs, especially in New York." },
     con: { name: "Technical Consultant", short: "recommendations bounded by evidence",
       look: [["#overview", "The pivot decision"], ["#model", "Honest model result"], ["#process", "Design decisions"]],
-      skills: ["Framed findings as decisions: where congestion is, what a schedule should cover, what a model can and cannot add",
-        "Reported a negative ML result honestly: a 2% gain over a padding-corrected schedule does not justify a model",
+      skills: ["Turned findings into decisions: where congestion is, what a schedule should cover, and what a model can add",
+        "Reported that the model added little: a 2% gain over a padding-corrected schedule does not justify deploying it",
         "Named the next data to acquire (weather, upper-air winds) instead of over-claiming"],
-      talk: "“The recommendation is not ‘deploy a model’; it is ‘fix the schedule padding first, then add wind data’.”" },
+      talk: "My recommendation was to correct schedule padding first and add wind data before building a model." },
     ml: { name: "Data / AI Analyst", short: "evaluation, leakage, baselines",
       look: [["#model", "Chronological split & features"], ["#model", "Baselines vs models"], ["#model", "Prediction widget"]],
       skills: ["Chronological train/test split (Oct–Jun vs Jul–Sep) and a leakage allow-list enforced by tests",
         "Compared against strong baselines, including the airline's own schedule",
         "Caught a train/test feature mismatch (test error 48 vs 8 minutes) before publishing",
         "Permutation importance and error analysis by distance"],
-      talk: "“The benchmark that matters is the airline's schedule, not a naive average. Against that, the model barely helps.”" },
+      talk: "I benchmarked the model against the airline's own schedule. Against that, it improved MAE by only 2%." },
   };
   function applyLens(role) {
     document.body.dataset.role = role;
     const bar = $("#lensbar");
     if (role === "all") { bar.hidden = true; $$("[data-roles]").forEach(e => e.classList.remove("lens-hit", "lens-dim")); return; }
     bar.hidden = false;
-    bar.innerHTML = `Highlighting what matters for a <b>${ROLES[role].name}</b>: ${ROLES[role].short}. <a href="#roles">Why →</a>`;
+    bar.innerHTML = `Highlighted for <b>${ROLES[role].name}</b> (${ROLES[role].short}). <a href="#roles">Details →</a>`;
     $$("[data-roles]").forEach(e => { const on = e.dataset.roles.split(",").includes(role); e.classList.toggle("lens-hit", on); e.classList.toggle("lens-dim", !on); });
   }
   $("#lens").addEventListener("change", e => { applyLens(e.target.value); try { localStorage.setItem("aeroscope-lens", e.target.value); } catch (_) {} });
@@ -88,24 +88,27 @@
   function initOverview() {
     tiles($("#ov-tiles"), [[fmtInt(W.scheduled), "scheduled flights"], [fmtInt(W.operated), "operated"], [A.length, "airports"],
       [fmtInt(META.routes.length), "routes with ≥ 1,000 flights"], [fmtInt(quarantineErr), "rows rejected"], [P.tests.total, "automated tests"]]);
+    $("#ov-boardmeta").textContent = `Oct 2025 – Sep 2026 · ${fmtInt(W.scheduled)} flights`;
     const conc = Object.fromEntries(FD.airport_concentration.map(r => [r.rk, r.cumulative_share]));
     const vc = FD.variance_components[0], vs = vc.var_taxi_out + vc.var_air + vc.var_taxi_in;
+    const top = FD.route_variability_abs[0];
     const qs = [
-      ["Which airports and routes carry the most traffic?", `Traffic is concentrated: the top 20 of ${A.length} airports handle ${fmtPct(conc[20], 0)} of departures and the top 100 handle ${fmtPct(conc[100], 0)}. Busiest city pair: ${FD.routes_top[0].city_pair.replace("-", "–")}.`, "#dashboard", "Explore airports"],
-      ["How does traffic vary across hours, weekdays and seasons?", `A 07:00 departure peak, a Saturday dip (−14% vs Friday) and strong airport seasonality: Portland ME is 2.3× busier in summer, West Palm Beach 2.2× in winter.`, "#dashboard", "Explore patterns"],
-      ["Which routes have the most variable flight duration?", `Long westbound flights from New York (${FD.route_variability_abs[0].route.replace("-", "→")}: ${fmtInt(FD.route_variability_abs[0].p10_p90_spread)} minutes between P10 and P90). Taxi-out is ${fmtPct(vc.var_taxi_out / vs, 0)} of the variance.`, "#dashboard", "Open route explorer"],
-      ["Can machine learning predict flight duration?", `Only marginally: MAE ${fmt1(GB.mae)} min vs ${fmt1(SCH.mae)} for the published schedule, but just ${fmtPct(1 - GB.mae / ADJ.mae, 0)} better than the schedule corrected for padding.`, "#model", "See the model"],
+      ["Q1", "Which airports and routes carry the most traffic?", `Top 20 of ${A.length} airports handle ${fmtPct(conc[20], 0)} of departures; top 100 handle ${fmtPct(conc[100], 0)}. Busiest pair: ${FD.routes_top[0].city_pair.replace("-", "–")} (${fmtInt(FD.routes_top[0].flights)} flights).`, "#dashboard", "Dashboard", "ops,bsa"],
+      ["Q2", "How does traffic change by hour, weekday and season?", "Peak at 07:00. Saturday is 14% below Friday. Portland ME is 2.3× busier in summer, West Palm Beach 2.2× in winter.", "#dashboard", "Dashboard", "ops"],
+      ["Q3", "Which routes have the least predictable flight time?", `Long westbound flights from New York: ${top.route.replace("-", "→")} varies by ${fmtInt(top.p10_p90_spread)} min (P10–P90). Taxi-out accounts for ${fmtPct(vc.var_taxi_out / vs, 0)} of the variance.`, "#dashboard", "Route explorer", "ops,con"],
+      ["Q4", "Can a model predict flight duration better than the schedule?", `Slightly. MAE ${fmt1(GB.mae)} min vs ${fmt1(SCH.mae)} for the published schedule, but only ${fmtPct(1 - GB.mae / ADJ.mae, 0)} better than the schedule corrected for padding.`, "#model", "Model", "ml,con"],
     ];
-    $("#ov-questions").innerHTML = qs.map(([q, a, href, cta], i) => `<div class="q" data-roles="${["ops,bsa", "ops", "ops,con", "ml,con"][i]}"><span class="qn">Question ${i + 1}</span><h3>${q}</h3><p>${a}</p><a href="${href}">${cta} →</a></div>`).join("");
+    $("#ov-board").innerHTML = `<div class="row head" role="row"><span role="columnheader">No.</span><span role="columnheader">Question</span><span class="f" role="columnheader">Finding</span><span class="go" role="columnheader">Go to</span></div>` +
+      qs.map(([n, q, f, href, cta, roles]) => `<div class="row" role="row" data-roles="${roles}"><span class="no" role="cell">${n}</span><span class="q" role="cell">${q}</span><span class="f" role="cell">${f}</span><span class="go" role="cell"><a href="${href}">${cta} →</a></span></div>`).join("");
     const steps = [
-      ["Started as “FareScope”: flight-fare analytics", "A specified two-phase project: collect fare quotes, store them in PostgreSQL, report in SQL/Excel/Power BI, then model prices."],
-      ["Built the pipeline on synthetic data first", "Provider adapters, validation and quarantine, idempotent storage, retries. A failure drill cut a 70-second outage spiral to 6 seconds with a circuit breaker."],
-      ["Searched for real fare data", "Amadeus Self-Service had been retired; Kiwi was invite-only; Duffel's live mode was business-verified only (its sandbox returned 8,641 non-market offers); Google Flights APIs are scraping. Official Statistics Canada data was real but national."],
-      ["Decision: keep the engineering, change the question", "Price data an individual could legitimately use did not exist. Flight operations data does: US BTS on-time records are official, public domain and published monthly.", true],
-      ["Built AeroScope on 7 million real flights", "Reused about 60% of the pipeline design; added month partitions, materialised views, the FAA registry join, a research report and this site."],
+      ["Start", "FareScope: a fare-price study", "The original spec: collect flight-fare quotes, store them in PostgreSQL, report in SQL, Excel and Power BI, then model prices."],
+      ["Build", "Pipeline on test data", "Provider adapters, validation, quarantine and safe reruns. In a failure drill, a circuit breaker cut a 70-second outage to 6 seconds."],
+      ["Search", "Looked for real fare data", "Amadeus Self-Service was retired, Kiwi is invite-only, Duffel's live mode requires a verified business (its test mode returned 8,641 non-market offers), and Google Flights APIs rely on scraping."],
+      ["Pivot", "Changed the question", "Flight operations data is public, official and monthly: the US BTS on-time records. The pipeline design carried over.", "pivot"],
+      ["Now", "AeroScope", "7 million real flights, month-partitioned PostgreSQL, the FAA registry join, a research report and this site.", "end"],
     ];
-    $("#ov-timeline").innerHTML = steps.map(([t, d, pivot]) => `<li class="${pivot ? "pivot" : ""}"><b>${t}</b><span>${d}</span></li>`).join("");
-    $("#ov-stack").innerHTML = ["Python 3", "pandas", "httpx", "PostgreSQL 16 (partitions, materialised views)", "SQL", "Alembic", "scikit-learn", "pytest", "SVG/JS (no libraries)", "Excel", "Power BI / Tableau (dashboards)"].map(s => `<span>${s}</span>`).join("");
+    $("#ov-timeline").innerHTML = steps.map(([c, t, d, cls]) => `<li class="${cls || ""}"><span class="wp">${cls === "end" ? '<svg><use href="#i-plane"/></svg>' : ""}</span><span class="wp-code">${c}</span><b>${t}</b><span class="d">${d}</span></li>`).join("");
+    $("#ov-stack").innerHTML = ["Python", "pandas", "httpx", "PostgreSQL 16", "SQL", "Alembic", "scikit-learn", "pytest", "JavaScript / SVG", "Excel", "Power BI / Tableau"].map(s => `<span>${s}</span>`).join("");
   }
 
   /* ---------------------------------------------------------------- dashboard */
@@ -269,11 +272,11 @@
     ["Publish", "report · site · Excel", () => `Exports CSVs for Excel/Power BI/Tableau, a standalone research report and this site. The site's dashboard runs on pre-aggregated cubes (${(Object.values(P.data_bytes).reduce((a, b) => a + b, 0) / 1e6).toFixed(1)} MB raw), so every filter combination is exact.`],
   ];
   function initProcess() {
-    $("#arch").innerHTML = STEPS.map(([t, s], i) => `<button class="step" type="button" aria-pressed="${i === 0}" data-i="${i}"><span class="num">${String(i + 1).padStart(2, "0")}</span><b>${t}</b><span>${s}</span></button>`).join("");
-    const pick = i => { $$(".step").forEach(b => b.setAttribute("aria-pressed", b.dataset.i == i)); $("#archdetail").innerHTML = `<h3>${STEPS[i][0]}</h3>${STEPS[i][2]()}`; };
-    $$(".step").forEach(b => b.addEventListener("click", () => pick(+b.dataset.i))); pick(0);
+    $("#arch").innerHTML = STEPS.map(([t, s], i) => `<li class="strip"><button type="button" aria-pressed="${i === 0}" data-i="${i}"><span class="code">${String(i + 1).padStart(2, "0")}</span><span class="body"><b>${t}</b><span class="s">${s}</span></span></button></li>`).join("");
+    const pick = i => { $$(".strip button").forEach(b => b.setAttribute("aria-pressed", b.dataset.i == i)); $("#archdetail").innerHTML = `<h3>${String(i + 1).padStart(2, "0")} · ${STEPS[i][0]}</h3>${STEPS[i][2]()}`; };
+    $$(".strip button").forEach(b => b.addEventListener("click", () => pick(+b.dataset.i))); pick(0);
     const qn = Object.fromEntries(P.quarantine.map(q => [q.error_code, q.n]));
-    $("#dq-intro").textContent = `Applied to all ${fmtInt(W.scheduled)} rows. Error rules reject the row; warnings keep it but record the gap.`;
+    $("#dq-intro").textContent = `Applied to all ${fmtInt(W.scheduled)} rows. An error removes the row from the analysis and stores it in a quarantine table; a warning keeps the row and records the issue.`;
     $("#dq-rules").innerHTML = "<thead><tr><th>Rule</th><th>Severity</th><th>What it catches</th><th class='n'>Rows (real data)</th></tr></thead><tbody>" +
       P.rules.map(([c, s, d]) => `<tr><td><code>${c}</code></td><td>${s}</td><td class="wrap">${d}</td><td class="n">${fmtInt(qn[c] || 0)}</td></tr>`).join("") + "</tbody>";
     $("#dq-files").innerHTML = "<thead><tr><th>Month</th><th class='n'>Rows loaded</th><th class='n'>Rejected</th><th class='n'>MB</th><th>SHA-256 (first 16)</th><th>Published</th><th>Warnings</th></tr></thead><tbody>" +
@@ -281,12 +284,12 @@
     $("#pr-tests-sub").textContent = `${P.tests.total} tests (pytest), including PostgreSQL integration tests against a separate test database`;
     $("#sql").innerHTML = P.showcase.map((q, i) => `<div class="sqlbox"><h3>${esc(q.title)}</h3><p class="note">${esc(q.why)}</p><pre>${esc(q.sql)}</pre><div class="tablewrap"><table><thead><tr>${q.columns.map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${q.rows.map(r => `<tr>${r.map(v => `<td class="${typeof v === "number" ? "n" : ""}">${typeof v === "number" ? (Number.isInteger(v) ? fmtInt(v) : v) : esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></div>`).join("");
     const BUGS = [
-      ["Model", "A feature that existed only in training", "A “route × calendar month” median was always present in training months (Oct–Jun) and always missing in the test months (Jul–Sep). Training error was 8 minutes, test error 48. Removed the feature; a regression test now guards it."],
-      ["SQL", "Top 100 airports = 13% of traffic?", "The cumulative share was computed after filtering to the ranks shown, so it summed only 7 airports. Computing the running total first gives the real answer: 91%. Caught because the number was implausible."],
-      ["Reporting", "“Almost double” was 1.55×", "A sentence in the report claimed the four big hubs had almost double the traffic of the fifth. Re-checking against the data showed 1.55×; the text was corrected before publishing."],
-      ["Validation", "A rule that let a bad row through", "A completed flight with a missing 15-minute-late flag passed validation but would silently fail to count as on time. The rule was tightened and covered by a test."],
-      ["Data", "Tail numbers without the N prefix", "7,031 rows in one month stored tails like 327NV. Treating them as errors would have dropped real flights; normalising to N327NV kept them and enabled the FAA join (99.4% match)."],
-      ["Privacy", "Owner names in the aircraft registry", "The FAA file includes owners' names and street addresses. AeroScope reads only an allow-list of aircraft columns, and a test fails if owner data ever appears."],
+      ["Model", "A feature only available in training", "A route-by-month median was always filled in for the training months (Oct–Jun) and always empty for the test months (Jul–Sep). Training error was 8 minutes, test error 48. I removed the feature and added a test for it."],
+      ["SQL", "Top 100 airports = 13% of traffic?", "The running total was calculated after filtering to the ranks shown, so it added up only 7 airports. Calculating it first gives 91%. The 13% figure was too low to be plausible, which is how I noticed."],
+      ["Reporting", "“Almost double” was 1.55×", "A draft said the four largest hubs had almost double the traffic of the fifth. The data showed 1.55×, so I corrected the text before publishing."],
+      ["Validation", "A rule that let a bad row through", "A completed flight with a missing late-arrival flag passed validation, but would not have been counted as on time. I tightened the rule and added a test."],
+      ["Data", "Tail numbers without the N prefix", "7,031 rows in one month stored tail numbers like 327NV. Rejecting them would have dropped real flights, so I normalised them to N327NV, which also made the FAA join work (99.4% match)."],
+      ["Privacy", "Owner names in the aircraft registry", "The FAA file includes owners' names and street addresses. AeroScope reads only a fixed list of aircraft columns, and a test fails if owner data appears."],
     ];
     $("#bugs").innerHTML = BUGS.map(([tag, t, d]) => `<div class="card"><span class="tag">${tag}</span><h3>${t}</h3><p>${d}</p></div>`).join("");
     const ADRS = [
@@ -294,7 +297,7 @@
       ["Partition by month", "About 570k rows a month. Partitions make replacement a cheap TRUNCATE and keep date-filtered queries fast."],
       ["Materialised aggregates, thin views", "Aggregate 7M rows once per ingest; every rate keeps its numerator and denominator so other layers can reconcile it."],
       ["Quarantine, don't drop", "Rejected rows are stored with line number and rule, so quality numbers are auditable."],
-      ["Benchmark against the schedule", "The airline's scheduled block time is the honest baseline for duration prediction, not a naive average."],
+      ["Benchmark against the schedule", "The airline's scheduled block time is the real baseline for duration prediction, not a simple average."],
     ];
     $("#adrs").innerHTML = ADRS.map(([t, d]) => `<div class="card"><h3>${t}</h3><p>${d}</p></div>`).join("");
     renderProcess();
@@ -315,17 +318,17 @@
     day_of_week: "Weekday", month: "Month", aircraft_age: "Aircraft age (FAA registry)" };
   async function initModel() {
     PRED = await (await fetch("data/predict.json")).json();
-    $("#m-lede").textContent = `Goal: predict a flight's actual gate-to-gate time from information known when it is scheduled, and beat the airline's own scheduled time. Trained on ${fmtInt(M.rows.train)} flights (Oct 2025 – Jun 2026), tested on ${fmtInt(M.rows.test)} flights in later months it never saw (Jul – Sep 2026).`;
-    $("#m-split").innerHTML = `<div class="track"><div class="seg" style="flex:9;background:var(--s1)">Train · Oct 2025 – Jun 2026 · ${fmtInt(M.rows.train)} flights</div><div class="seg" style="flex:3;background:var(--s2)">Test · Jul – Sep 2026</div></div><div class="labels"><span>Oct 2025</span><span>The model never sees the test months</span><span>Sep 2026</span></div>`;
+    $("#m-lede").textContent = `The goal was to predict a flight's actual gate-to-gate time using only what is known when it is scheduled, and to beat the airline's own scheduled time. I trained on ${fmtInt(M.rows.train)} flights from Oct 2025 – Jun 2026 and tested on ${fmtInt(M.rows.test)} flights from Jul – Sep 2026, months the model never saw.`;
+    $("#m-split").innerHTML = `<div class="track"><div class="seg" style="flex:9;background:var(--s1)">Train · Oct 2025 – Jun 2026 · ${fmtInt(M.rows.train)} flights</div><div class="seg" style="flex:3;background:var(--s2)">Test · Jul – Sep 2026</div></div><div class="labels"><span>Oct 2025</span><span>Test months are never used in training</span><span>Sep 2026</span></div>`;
     $("#m-allowed").innerHTML = Object.keys(M.permutation_importance_mae_min).map(f => `<li>${PRETTY[f] || f}</li>`).join("");
-    $("#m-forbidden").innerHTML = "Actual departure/arrival times, taxi-out, airborne time, taxi-in, delays, delay causes, cancellation and diversion flags. Using any of them would leak the answer.";
+    $("#m-forbidden").innerHTML = "Actual departure and arrival times, taxi-out, airborne time, taxi-in, delays, delay causes, cancellation and diversion flags. These are only known after the flight, so using them would leak the answer.";
     const rows = [["Airline schedule (as published)", SCH], ["Schedule minus average padding", ADJ], ["Route median (training months)", MG.route_median], ["Ridge regression", MG.ridge], ["Gradient boosting", GB]];
     $("#m-table").innerHTML = "<thead><tr><th>Approach</th><th class='n'>MAE</th><th class='n'>RMSE</th><th class='n'>Median error</th><th class='n'>Within 10 min</th><th class='n'>R²</th></tr></thead><tbody>" +
       rows.map(([n, m]) => `<tr class="${m === GB ? "best" : ""}"><td>${n}</td><td class="n">${fmt1(m.mae)}</td><td class="n">${fmt1(m.rmse)}</td><td class="n">${fmt1(m.median_abs_error)}</td><td class="n">${fmtPct(m.within_10_min, 0)}</td><td class="n">${m.r2.toFixed(3)}</td></tr>`).join("") + "</tbody>";
-    $("#m-conclusion").innerHTML = `<b>Conclusion.</b> The model is accurate in absolute terms (R² ${GB.r2.toFixed(2)}, ${fmtPct(GB.within_10_min, 0)} within 10 minutes), but nearly all of its skill comes from two things the airline already knows: the route's typical duration and its own schedule. Against the schedule corrected for average padding (${fmt1(ADJ.padding_removed_min)} min) it is only ${fmtPct(1 - GB.mae / ADJ.mae, 0)} better in MAE and slightly worse in RMSE. The widget above shows why: it misses month-to-month wind effects. <b>Recommendation:</b> correct schedule padding first; add weather and upper-air wind data before investing in a model.`;
+    $("#m-conclusion").innerHTML = `<b>Result.</b> The model is accurate in absolute terms (R² ${GB.r2.toFixed(2)}, ${fmtPct(GB.within_10_min, 0)} of flights within 10 minutes), but almost all of that comes from two inputs the airline already has: the route's typical duration and its own schedule. Compared with the schedule corrected for average padding (${fmt1(ADJ.padding_removed_min)} min), it is ${fmtPct(1 - GB.mae / ADJ.mae, 0)} better on MAE and slightly worse on RMSE. The estimator above shows the gap: it misses month-to-month wind effects.<br><b>Recommendation:</b> correct schedule padding first, and add weather and upper-air wind data before investing in a model.`;
     // prediction widget
     const pairs = PRED.pairs, routes = [...new Set(pairs.map(p => p.o + ":" + p.d))];
-    $("#p-note").textContent = `The busiest ${routes.length} routes. Each value is the trained model's prediction, precomputed offline and averaged over weekdays; aircraft = the most common type on that route and airline.`;
+    $("#p-note").textContent = `Covers the ${routes.length} busiest routes. Values are the trained model's predictions, calculated in advance and averaged over the days of the week, for the aircraft type most often used on that route by that airline.`;
     $("#p-route").innerHTML = routes.map(k => { const [o, d] = k.split(":").map(Number); return `<option value="${k}">${code(o)}→${code(d)} · ${city(o)}–${city(d)}</option>`; }).join("");
     $("#p-month").innerHTML = MON.map((m, i) => `<option value="${i}">${m}</option>`).join("");
     const def = routes.findIndex(k => { const [o, d] = k.split(":").map(Number); return code(o) === "JFK" && code(d) === "LAX"; });
@@ -371,7 +374,7 @@
   /* ---------------------------------------------------------------- roles */
   function initRoles() {
     $("#role-cards").innerHTML = Object.entries(ROLES).map(([k, r]) => `<div class="card"><span class="tag">${r.name}</span><h3>${r.short[0].toUpperCase() + r.short.slice(1)}</h3>
-      <ul>${r.skills.map(s => `<li>${s}</li>`).join("")}</ul><p class="note">${r.talk}</p>
+      <ul>${r.skills.map(s => `<li>${s}</li>`).join("")}</ul><p class="interview"><b>In an interview:</b> ${r.talk}</p>
       <p class="links">${r.look.map(([h, t]) => `<a href="${h}" data-lens="${k}">${t} →</a>`).join("")}</p></div>`).join("");
     $$("#role-cards a[data-lens]").forEach(a => a.addEventListener("click", () => { $("#lens").value = a.dataset.lens; try { localStorage.setItem("aeroscope-lens", a.dataset.lens); } catch (_) {} }));
   }
