@@ -1,0 +1,118 @@
+{
+ "generated_at": "2026-11-23T03:10:40.409102+00:00",
+ "target": "actual_elapsed_min",
+ "train_period": [
+  "2025-10-01",
+  "2026-06-30"
+ ],
+ "test_period": [
+  "2026-07-01",
+  "2026-09-30"
+ ],
+ "rows": {
+  "train": 1282148,
+  "test": 708287
+ },
+ "test_mean_duration": 143.9754972207594,
+ "models": {
+  "airline_schedule": {
+   "mae": 12.017927760921774,
+   "rmse": 16.03535672033677,
+   "median_abs_error": 10.0,
+   "bias": 5.171790531239455,
+   "r2": 0.9518078565724609,
+   "within_10_min": 0.522145683882381
+  },
+  "airline_schedule_minus_padding": {
+   "mae": 10.1975974925097,
+   "rmse": 15.19397201349137,
+   "median_abs_error": 7.141523443471428,
+   "bias": -0.6866860252891215,
+   "r2": 0.9567325166024044,
+   "within_10_min": 0.6302007519550691,
+   "padding_removed_min": 5.858476556528576
+  },
+  "route_median": {
+   "mae": 11.20415767213101,
+   "rmse": 16.55179944796611,
+   "median_abs_error": 8.0,
+   "bias": -1.838377974254369,
+   "r2": 0.9486536682497767,
+   "within_10_min": 0.6152378908549783
+  },
+  "ridge": {
+   "mae": 10.451794013266992,
+   "rmse": 15.366699465604322,
+   "median_abs_error": 7.636941986805667,
+   "bias": 0.03974535755551553,
+   "r2": 0.9557431818823632,
+   "within_10_min": 0.6170253018903354,
+   "fit_seconds": 2.0
+  },
+  "gradient_boosting": {
+   "mae": 9.955090391423445,
+   "rmse": 15.359449131001783,
+   "median_abs_error": 6.7433625237874395,
+   "bias": -2.6351037510227298,
+   "r2": 0.9557849346403045,
+   "within_10_min": 0.6608027536860058,
+   "fit_seconds": 27.1
+  }
+ },
+ "error_by_distance": {
+  "0-499": {
+   "n": 241200,
+   "model_mae": 8.52,
+   "schedule_adj_mae": 9.19
+  },
+  "500-999": {
+   "n": 261353,
+   "model_mae": 9.78,
+   "schedule_adj_mae": 10.17
+  },
+  "1000-1499": {
+   "n": 108877,
+   "model_mae": 11.14,
+   "schedule_adj_mae": 10.71
+  },
+  "1500-1999": {
+   "n": 49757,
+   "model_mae": 11.95,
+   "schedule_adj_mae": 11.57
+  },
+  "2000+": {
+   "n": 47100,
+   "model_mae": 13.43,
+   "schedule_adj_mae": 12.91
+  }
+ },
+ "error_by_month": {
+  "7": {
+   "model_mae": 10.31,
+   "schedule_adj_mae": 10.53
+  },
+  "8": {
+   "model_mae": 10.09,
+   "schedule_adj_mae": 10.29
+  },
+  "9": {
+   "model_mae": 9.44,
+   "schedule_adj_mae": 9.75
+  }
+ },
+ "permutation_importance_mae_min": {
+  "route_median_train": 29.335,
+  "crs_elapsed_min": 29.026,
+  "origin": 0.356,
+  "dest": 0.342,
+  "distance_mi": 0.178,
+  "carrier": 0.119,
+  "aircraft_model": 0.114,
+  "arr_hour": 0.098,
+  "dep_hour": 0.05,
+  "day_of_week": 0.025,
+  "month": 0.012,
+  "aircraft_age": 0.0
+ },
+ "seconds": 47.0
+}

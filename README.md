@@ -7,7 +7,21 @@ when and why flights are late or cancelled, and (Phase 2) whether late arrivals 
 All data is real and official: **BTS Airline On-Time Performance** and the **FAA Aircraft Registry**
 (both US government, public domain). Spec: [docs/SPEC.md](docs/SPEC.md).
 
-## Findings (Oct 2025 – Sep 2026)
+## Research report
+**Focus: Air Traffic & Operational Efficiency.** A standalone web report (`reports/web/index.html`, no external
+dependencies, light and dark mode, a table view for every chart) answers:
+1. **Which airports and routes carry the most traffic?** ORD, DEN, ATL and DFW each handled 600k+ movements; the top 20 of 361 airports handle 52% of departures and the top 100 handle 91%. Busiest city pair: LAX–SFO (23,041 flights).
+2. **How does traffic vary across hours, weekdays and seasons?** Peak at 07:00 (1,415 departures/day), Saturday 14% below Friday, June 2026 19,919 flights/day vs January 2026 16,722 (incl. the 24–26 Jan storm). Portland ME is 2.3× busier in summer; West Palm Beach is 2.2× busier in winter.
+3. **Which routes have the most variable flight duration?** Long westbound flights from New York (EWR→SFO: 62 min between P10 and P90). Within routes, taxi-out drives 45% of duration variance, airborne time 34%, taxi-in 20%. The jet stream adds about 33 min to JFK→LAX in January vs July.
+4. **Can ML predict flight duration?** Only marginally. Gradient boosting (chronological test, Jul–Sep 2026) has an MAE of 9.96 min vs 12.02 for the published schedule, but only 2% better than the schedule corrected for average padding (10.20), and slightly worse in RMSE. Route median and scheduled time carry almost all the signal; aircraft age adds nothing.
+
+```bash
+python -m aeroscope.ml.train                  # duration models -> reports/ml/duration_metrics.json, models/
+python -m aeroscope.report.build --refresh    # recompute figures (about 1 min) -> reports/web/index.html
+```
+Leakage guard: features are an allow-list checked against measured-in-flight columns (`tests/unit/test_ml_features.py`).
+
+## Delay findings (Oct 2025 – Sep 2026)
 OTP = completed flights arriving < 15 min late ÷ completed flights (DOT definition).
 
 - **Overall:** 76.8% on time; Feb 2026 best (80.2%), Jul 2026 worst (71.7%); Jan 2026 had the most cancellations (4.7%).
@@ -49,7 +63,7 @@ python -m aeroscope load-faa
 python -m aeroscope export                 # reports/exports/*.csv + reports/excel/AeroScope_Operations.xlsx
 psql aeroscope -f sql/analytics.sql        # every spec question
 psql aeroscope -f sql/data_quality.sql     # provenance, quarantine, gaps, reconciliation
-pytest -q                                  # 30 tests (PostgreSQL ones use aeroscope_test)
+pytest -q                                  # 33 tests (PostgreSQL ones use aeroscope_test)
 ```
 
 ## Limitations
@@ -65,5 +79,6 @@ pytest -q                                  # 30 tests (PostgreSQL ones use aeros
 |---|---|
 | Phase 1: ingest, validation, PostgreSQL, SQL, Excel | done |
 | Power BI | pending (Windows) |
-| Phase 2: delay prediction | next |
+| Phase 2: flight-duration prediction (Q4) | done (honest negative result) |
+| Research report (web) | done |
 | OPDI (European volumes) | optional |

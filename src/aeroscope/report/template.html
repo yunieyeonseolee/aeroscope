@@ -1,0 +1,595 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AeroScope: Air Traffic &amp; Operational Efficiency</title>
+<meta name="description" content="Research report: traffic volumes, temporal patterns, flight-duration variability and duration prediction for 7 million US domestic flights, Oct 2025 – Sep 2026.">
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f7; --surface: #fcfcfb; --ink: #0b0b0b; --ink-2: #52514e; --muted: #898781;
+  --grid: #e1e0d9; --axis: #c3c2b7; --ring: rgba(11,11,11,0.10);
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --neutral: #c3c2b7;
+  --div-pos: #e34948; --div-neg: #2a78d6; --accent-ink: #1c5cab;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --page: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781;
+    --grid: #2c2c2a; --axis: #383835; --ring: rgba(255,255,255,0.10);
+    --s1: #3987e5; --s2: #d95926; --s3: #199e70; --neutral: #5a5955;
+    --div-pos: #e66767; --div-neg: #3987e5; --accent-ink: #86b6ef;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781;
+  --grid: #2c2c2a; --axis: #383835; --ring: rgba(255,255,255,0.10);
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --neutral: #5a5955;
+  --div-pos: #e66767; --div-neg: #3987e5; --accent-ink: #86b6ef;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--page); color: var(--ink);
+  font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+main { max-width: 780px; margin: 0 auto; padding: 40px 16px 80px; }
+.eyebrow { font: 13px/1.4 ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); margin: 0 0 8px; }
+h1 { font-size: clamp(28px, 5vw, 40px); line-height: 1.15; margin: 0 0 12px; letter-spacing: -0.01em; }
+h2 { font-size: 24px; line-height: 1.25; margin: 56px 0 8px; }
+h3 { font-size: 17px; margin: 32px 0 4px; }
+p { margin: 0 0 14px; }
+.lede { font-size: 18px; color: var(--ink-2); max-width: 62ch; }
+.qnum { font: 13px ui-monospace, Menlo, monospace; color: var(--accent-ink); display: block; margin-bottom: 2px; }
+a { color: var(--accent-ink); }
+.meta { font-size: 14px; color: var(--ink-2); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 28px 0 8px; }
+.tile { background: var(--surface); border: 1px solid var(--ring); border-radius: 12px; padding: 14px 16px; }
+.tile .v { font-size: 28px; font-weight: 650; line-height: 1.1; }
+.tile .k { font-size: 13px; color: var(--ink-2); margin-top: 4px; }
+.answers { background: var(--surface); border: 1px solid var(--ring); border-radius: 12px; padding: 20px 22px; margin: 24px 0; }
+.answers h2 { margin-top: 0; font-size: 20px; }
+.answers ol { margin: 0; padding-left: 20px; }
+.answers li { margin-bottom: 10px; }
+figure { margin: 22px 0 28px; background: var(--surface); border: 1px solid var(--ring); border-radius: 12px; padding: 16px 16px 10px; }
+figcaption { font-size: 15px; font-weight: 600; margin-bottom: 2px; }
+.sub { font-size: 13px; color: var(--ink-2); margin-bottom: 10px; }
+.chart { width: 100%; position: relative; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--ink-2); margin: 2px 0 8px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+details { margin-top: 6px; font-size: 13px; }
+summary { cursor: pointer; color: var(--ink-2); padding: 4px 0; }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; margin: 6px 0 4px; }
+th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+.statrow { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin: 16px 0; }
+.callout { border-left: 3px solid var(--s1); padding: 4px 0 4px 14px; margin: 18px 0; color: var(--ink); }
+.note { font-size: 14px; color: var(--ink-2); }
+#tt { position: fixed; pointer-events: none; z-index: 10; background: var(--ink); color: var(--page); font-size: 12px; line-height: 1.45;
+      padding: 7px 9px; border-radius: 6px; max-width: 260px; opacity: 0; transition: opacity .08s; }
+#tt b { font-weight: 650; }
+.mtable td, .mtable th { white-space: normal; }
+.best td { font-weight: 650; }
+footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--grid); font-size: 13px; color: var(--ink-2); }
+@media (max-width: 520px) { h2 { margin-top: 44px; } figure { padding: 12px 10px 8px; } }
+</style>
+</head>
+<body>
+<main>
+  <p class="eyebrow">Project report · AeroScope</p>
+  <h1>Air Traffic &amp; Operational Efficiency in US Domestic Aviation</h1>
+  <p class="lede">Where traffic concentrates, when it peaks, which routes have the least predictable flight times, and whether
+    machine learning can predict a flight's duration better than the airline's own schedule. Based on every scheduled
+    domestic flight by US reporting carriers from October 2025 to September 2026.</p>
+  <p class="meta" id="meta"></p>
+
+  <div class="tiles" id="tiles"></div>
+
+  <section class="answers">
+    <h2>Answers at a glance</h2>
+    <ol id="answers"></ol>
+  </section>
+
+  <!-- Optional: link your interactive dashboards here, e.g.
+  <p class="callout">Interactive dashboard: <a href="...">Tableau Public</a></p> -->
+
+  <h2>Data and method</h2>
+  <p><b>Source.</b> US DOT Bureau of Transportation Statistics, <i>Airline On-Time Performance</i>: one record per scheduled
+    flight with scheduled and actual times, taxi-out, airborne time and taxi-in. Aircraft attributes come from the
+    <i>FAA Aircraft Registry</i>, joined on tail number (<span id="matchrate"></span> of flights matched). Both are US-government
+    public-domain data.</p>
+  <p><b>Pipeline.</b> Twelve monthly files are downloaded with checksums, validated against 11 rules (0 rows rejected;
+    flagged rows kept with warnings), and loaded into a month-partitioned PostgreSQL table. All figures below are computed in
+    SQL from that table; the model is trained in scikit-learn.</p>
+  <p><b>Definitions.</b> <i>Traffic</i> = operated (non-cancelled) flights. <i>Duration</i> = actual gate-to-gate time
+    (taxi-out + airborne + taxi-in) of completed flights. A <i>route</i> is directional (JFK→LAX ≠ LAX→JFK); a
+    <i>city pair</i> combines both directions. Hours are scheduled local departure hours.</p>
+
+  <!-- ===================================================== Q1 -->
+  <h2><span class="qnum">Question 1</span>Which airports and routes carry the most traffic?</h2>
+  <p id="q1-text"></p>
+  <figure>
+    <figcaption>Busiest airports by operated movements</figcaption>
+    <div class="sub">Departures + arrivals, Oct 2025 – Sep 2026, top 15 of <span class="n-airports"></span></div>
+    <div class="chart" id="c-airports"></div>
+  </figure>
+  <div class="statrow" id="concentration"></div>
+  <figure>
+    <figcaption>Busiest city pairs</figcaption>
+    <div class="sub">Operated flights in both directions, top 10</div>
+    <div class="chart" id="c-pairs"></div>
+  </figure>
+  <figure>
+    <figcaption>Share of operated flights by carrier</figcaption>
+    <div class="sub">Reporting (operating) carriers; regionals fly for mainline brands</div>
+    <div class="chart" id="c-carriers"></div>
+  </figure>
+
+  <!-- ===================================================== Q2 -->
+  <h2><span class="qnum">Question 2</span>How does traffic vary across hours, weekdays and seasons?</h2>
+  <p id="q2-text"></p>
+  <figure>
+    <figcaption>Departures by scheduled hour</figcaption>
+    <div class="sub">Average operated departures per day, by local scheduled departure hour</div>
+    <div class="chart" id="c-hourly"></div>
+  </figure>
+  <figure>
+    <figcaption>Flights per day by weekday</figcaption>
+    <div class="sub">Average operated flights on each weekday</div>
+    <div class="chart" id="c-weekday"></div>
+  </figure>
+  <figure>
+    <figcaption>Flights per day by month</figcaption>
+    <div class="sub">Average operated flights per day (cancellations reduce operated traffic)</div>
+    <div class="chart" id="c-monthly"></div>
+  </figure>
+  <figure>
+    <figcaption>Most seasonal airports</figcaption>
+    <div class="sub">Summer (Jun–Aug) vs winter (Dec–Feb) departures per day, log scale so 2× busier in either season is the same length; airports with ≥ 10,000 departures</div>
+    <div class="legend" id="lg-seasonal"></div>
+    <div class="chart" id="c-seasonal"></div>
+  </figure>
+
+  <!-- ===================================================== Q3 -->
+  <h2><span class="qnum">Question 3</span>Which routes have the most variable flight duration?</h2>
+  <p id="q3-text"></p>
+  <figure>
+    <figcaption>Most variable routes (absolute)</figcaption>
+    <div class="sub">Spread between the 10th and 90th percentile of gate-to-gate time; routes with ≥ <span class="minroute"></span> completed flights</div>
+    <div class="chart" id="c-variability"></div>
+  </figure>
+  <figure>
+    <figcaption>Longer routes vary more in minutes</figcaption>
+    <div class="sub">Each dot is a route: distance vs 10th–90th percentile spread (<span class="n-routes"></span> routes)</div>
+    <div class="chart" id="c-scatter"></div>
+  </figure>
+  <figure>
+    <figcaption>Where the variability comes from</figcaption>
+    <div class="sub">Share of within-route variance in each phase of the flight</div>
+    <div class="chart" id="c-components"></div>
+  </figure>
+  <figure>
+    <figcaption>Least predictable taxi-out times</figcaption>
+    <div class="sub">Standard deviation of taxi-out minutes; airports with ≥ 20,000 departures</div>
+    <div class="chart" id="c-taxi"></div>
+  </figure>
+  <figure>
+    <figcaption>The jet stream in the data: JFK ↔ LAX airborne time</figcaption>
+    <div class="sub">Median minutes in the air by calendar month, each direction</div>
+    <div class="legend" id="lg-jet"></div>
+    <div class="chart" id="c-jet"></div>
+  </figure>
+  <p id="q3-rel"></p>
+
+  <!-- ===================================================== Q4 -->
+  <h2><span class="qnum">Question 4</span>Can machine learning predict flight duration?</h2>
+  <p id="q4-text"></p>
+  <figure>
+    <figcaption>Prediction error on unseen months (Jul–Sep 2026)</figcaption>
+    <div class="sub">Mean absolute error in minutes, lower is better; <span id="testrows"></span> test flights</div>
+    <div class="chart" id="c-models"></div>
+  </figure>
+  <div class="tablewrap"><table class="mtable" id="t-models"></table></div>
+  <figure>
+    <figcaption>Error by distance: model vs adjusted schedule</figcaption>
+    <div class="sub">Mean absolute error (minutes) on the test months</div>
+    <div class="legend" id="lg-errdist"></div>
+    <div class="chart" id="c-errdist"></div>
+  </figure>
+  <figure>
+    <figcaption>What the model relies on</figcaption>
+    <div class="sub">Permutation importance: increase in MAE (minutes) when a feature is shuffled</div>
+    <div class="chart" id="c-importance"></div>
+  </figure>
+  <p id="q4-conclusion"></p>
+
+  <h2>Limitations</h2>
+  <ul id="limits">
+    <li>Covers domestic flights by carriers that report to the US DOT. International, cargo, charter and general-aviation traffic are not included.</li>
+    <li>Durations are airline-reported block times. Wind and weather are not in the data, which limits Question 4.</li>
+    <li>The FAA registry is a current snapshot; a tail number reassigned since the flight would join to today's aircraft. Seat counts in the registry are certification values, not cabin layouts.</li>
+    <li>Twelve months is one seasonal cycle, so seasonal effects cannot be separated from year-specific events (e.g. the January 2026 storm).</li>
+  </ul>
+  <h2>Next steps</h2>
+  <ul>
+    <li>Add NOAA weather and upper-air winds to explain airborne-time variation, then retest Question 4.</li>
+    <li>Follow aircraft rotations (tail numbers) to measure how delays propagate between flights.</li>
+    <li>Extend Questions 1–2 to Europe with EUROCONTROL's OPDI traffic data.</li>
+  </ul>
+
+  <footer>
+    <p>Data: US DOT Bureau of Transportation Statistics (Airline On-Time Performance) and FAA Aircraft Registry, public domain.
+      Built with Python, PostgreSQL, SQL and scikit-learn. <span id="generated"></span></p>
+  </footer>
+</main>
+<div id="tt" role="tooltip"></div>
+
+<script>
+const DATA = /*__DATA__*/null;
+
+/* ---------- formatting ---------- */
+const fmtInt = v => Math.round(v).toLocaleString("en-US");
+const fmtPct = (v, d = 1) => (v * 100).toFixed(d) + "%";
+const fmt1 = v => (+v).toFixed(1);
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const WEEKDAYS = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+const ym = s => { const [y, m] = s.split("-"); return MONTHS[+m - 1] + " " + y.slice(2); };
+const hh = h => String(h).padStart(2, "0") + ":00";
+
+/* ---------- tiny SVG chart kit (no dependencies) ---------- */
+const NS = "http://www.w3.org/2000/svg";
+const cssv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function el(tag, attrs = {}, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+const tt = document.getElementById("tt");
+function showTip(html, ev) {
+  tt.innerHTML = html; tt.style.opacity = 1;
+  const pad = 14, w = tt.offsetWidth, h = tt.offsetHeight;
+  let x = ev.clientX + pad, y = ev.clientY + pad;
+  if (x + w > innerWidth - 8) x = ev.clientX - w - pad;
+  if (y + h > innerHeight - 8) y = ev.clientY - h - pad;
+  tt.style.left = x + "px"; tt.style.top = y + "px";
+}
+const hideTip = () => { tt.style.opacity = 0; };
+function niceMax(v) {
+  const p = Math.pow(10, Math.floor(Math.log10(v))), f = v / p;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p;
+}
+function scale(v, n = 4) { const step = niceMax(v / n); return { max: Math.ceil(v / step - 1e-9) * step, step }; }
+function ticks(max, n = 4) { const s = scale(max, n).step; const out = []; for (let t = 0; t <= max + 1e-9; t += s) out.push(+t.toFixed(10)); return out; }
+const kfmt = t => t === 0 ? "0" : t >= 1e6 ? (t / 1e6) + "M" : (t / 1000) + "k";
+const fmtDate = s => { const [y, m, d] = s.split("-"); return `${+d} ${MONTHS[+m - 1]} ${y}`; };
+const ymLong = s => { const [y, m] = s.split("-"); return ["January","February","March","April","May","June","July","August","September","October","November","December"][+m - 1] + " " + y; };
+function text(parent, x, y, s, attrs = {}) {
+  const t = el("text", { x, y, fill: cssv("--ink-2"), "font-size": 12, ...attrs }, parent); t.textContent = s; return t;
+}
+function svgFor(container, height) {
+  container.innerHTML = "";
+  const w = Math.max(280, container.clientWidth);
+  const svg = el("svg", { viewBox: `0 0 ${w} ${height}`, width: w, height, role: "img" }, container);
+  return [svg, w];
+}
+function roundedBar(parent, x, y, w, h, color, horizontal) {
+  // 4px rounded data-end, square at the baseline
+  const r = Math.min(4, horizontal ? w : h, horizontal ? h / 2 : w / 2);
+  if (w <= 0 || h <= 0) return el("rect", { x, y, width: 0, height: 0 }, parent);
+  const d = horizontal
+    ? `M${x},${y} h${w - r} a${r},${r} 0 0 1 ${r},${r} v${h - 2 * r} a${r},${r} 0 0 1 ${-r},${r} h${-(w - r)} z`
+    : `M${x},${y + h} v${-(h - r)} a${r},${r} 0 0 1 ${r},${-r} h${w - 2 * r} a${r},${r} 0 0 1 ${r},${r} v${h - r} z`;
+  return el("path", { d, fill: color }, parent);
+}
+function tableView(container, cols, rows) {
+  const d = document.createElement("details");
+  d.innerHTML = "<summary>Show table</summary>";
+  const wrap = document.createElement("div"); wrap.className = "tablewrap";
+  const t = document.createElement("table");
+  t.innerHTML = "<thead><tr>" + cols.map(c => `<th class="${c.n ? "n" : ""}">${c.h}</th>`).join("") + "</tr></thead><tbody>" +
+    rows.map(r => "<tr>" + cols.map(c => `<td class="${c.n ? "n" : ""}">${c.f(r)}</td>`).join("") + "</tr>").join("") + "</tbody>";
+  wrap.appendChild(t); d.appendChild(wrap); container.after(d);
+}
+
+/* Horizontal ranked bars, one series. */
+function hbar(id, rows, o) {
+  const c = document.getElementById(id);
+  const rowH = 24, top = 4, bottom = 22, labelW = o.labelW || 120;
+  const [svg, W] = svgFor(c, top + rows.length * rowH + bottom);
+  const max = scale(Math.max(...rows.map(o.value))).max, x0 = Math.min(labelW, W * 0.42), x1 = W - (o.endLabel ? 40 : 12);
+  const sx = v => x0 + (v / max) * (x1 - x0);
+  for (const t of ticks(max)) {
+    el("line", { x1: sx(t), x2: sx(t), y1: top, y2: top + rows.length * rowH, stroke: cssv("--grid"), "stroke-width": 1 }, svg);
+    text(svg, sx(t), top + rows.length * rowH + 16, o.tick ? o.tick(t) : fmtInt(t), { "text-anchor": "middle", fill: cssv("--muted"), "font-variant-numeric": "tabular-nums" });
+  }
+  rows.forEach((r, i) => {
+    const y = top + i * rowH;
+    const lab = o.label(r), maxCh = Math.floor((x0 - 10) / 6.6);
+    text(svg, x0 - 8, y + rowH / 2 + 4, lab.length > maxCh ? lab.slice(0, maxCh - 1) + "…" : lab, { "text-anchor": "end", fill: cssv("--ink") });
+    const color = o.color ? o.color(r) : cssv("--s1");
+    roundedBar(svg, x0, y + 5, sx(o.value(r)) - x0, rowH - 10, color, true);
+    const hit = el("rect", { x: 0, y, width: W, height: rowH, fill: "transparent" }, svg);
+    hit.addEventListener("mousemove", ev => showTip(o.tip(r), ev)); hit.addEventListener("mouseleave", hideTip);
+    if (o.endLabel && o.endLabel(r, i)) text(svg, sx(o.value(r)) + 6, y + rowH / 2 + 4, o.endLabel(r, i), { fill: cssv("--ink-2") });
+  });
+  el("line", { x1: x0, x2: x0, y1: top, y2: top + rows.length * rowH, stroke: cssv("--axis") }, svg);
+}
+
+/* Vertical bars, one series. */
+function vbar(id, rows, o) {
+  const c = document.getElementById(id);
+  const H = o.height || 220, left = 48, bottom = 26, top = 8;
+  const [svg, W] = svgFor(c, H);
+  const max = scale(Math.max(...rows.map(o.value))).max, plotH = H - top - bottom;
+  const sy = v => top + plotH - (v / max) * plotH;
+  for (const t of ticks(max)) {
+    el("line", { x1: left, x2: W - 4, y1: sy(t), y2: sy(t), stroke: cssv("--grid") }, svg);
+    text(svg, left - 6, sy(t) + 4, fmtInt(t), { "text-anchor": "end", fill: cssv("--muted"), "font-variant-numeric": "tabular-nums" });
+  }
+  const step = (W - left - 4) / rows.length, bw = Math.max(2, Math.min(step - 2, o.maxBar || 36));
+  const every = Math.ceil(rows.length / Math.max(1, Math.floor((W - left) / 34)));
+  rows.forEach((r, i) => {
+    const x = left + i * step + (step - bw) / 2;
+    roundedBar(svg, x, sy(o.value(r)), bw, top + plotH - sy(o.value(r)), o.color ? o.color(r) : cssv("--s1"), false);
+    if (i % every === 0) text(svg, x + bw / 2, H - 8, o.label(r), { "text-anchor": "middle", fill: cssv("--muted") });
+    const hit = el("rect", { x: left + i * step, y: top, width: step, height: plotH, fill: "transparent" }, svg);
+    hit.addEventListener("mousemove", ev => showTip(o.tip(r), ev)); hit.addEventListener("mouseleave", hideTip);
+  });
+  el("line", { x1: left, x2: W - 4, y1: top + plotH, y2: top + plotH, stroke: cssv("--axis") }, svg);
+}
+
+/* Lines with crosshair. series: [{name, color, values:[...]}], labels: x categories. */
+function lines(id, labels, series, o) {
+  const c = document.getElementById(id);
+  const H = o.height || 230, left = 52, right = o.right || 70, bottom = 26, top = 10;
+  const [svg, W] = svgFor(c, H);
+  const all = series.flatMap(s => s.values);
+  let lo = Math.min(...all), hi = Math.max(...all); const pad = (hi - lo) * 0.15 || 1; lo -= pad; hi += pad;
+  const plotH = H - top - bottom, plotW = W - left - right;
+  const sx = i => left + (labels.length === 1 ? plotW / 2 : (i / (labels.length - 1)) * plotW);
+  const sy = v => top + plotH - ((v - lo) / (hi - lo)) * plotH;
+  const st = niceMax((hi - lo) / 4); for (let t = Math.ceil(lo / st) * st; t <= hi; t += st) {
+    el("line", { x1: left, x2: left + plotW, y1: sy(t), y2: sy(t), stroke: cssv("--grid") }, svg);
+    text(svg, left - 6, sy(t) + 4, o.tick ? o.tick(t) : fmtInt(t), { "text-anchor": "end", fill: cssv("--muted"), "font-variant-numeric": "tabular-nums" });
+  }
+  const every = Math.ceil(labels.length / Math.max(1, Math.floor(plotW / 44)));
+  labels.forEach((l, i) => { if (i % every === 0) text(svg, sx(i), H - 8, l, { "text-anchor": "middle", fill: cssv("--muted") }); });
+  for (const s of series) {
+    el("path", { d: s.values.map((v, i) => (i ? "L" : "M") + sx(i) + "," + sy(v)).join(""), fill: "none", stroke: s.color, "stroke-width": 2, "stroke-linejoin": "round" }, svg);
+    const li = s.values.length - 1;
+    text(svg, sx(li) + 8, sy(s.values[li]) + 4, s.name, { fill: cssv("--ink-2") });
+  }
+  const cross = el("line", { y1: top, y2: top + plotH, stroke: cssv("--axis"), opacity: 0 }, svg);
+  const dots = series.map(s => el("circle", { r: 4.5, fill: s.color, stroke: cssv("--surface"), "stroke-width": 2, opacity: 0 }, svg));
+  const hit = el("rect", { x: left, y: top, width: plotW, height: plotH, fill: "transparent" }, svg);
+  hit.addEventListener("mousemove", ev => {
+    const r = svg.getBoundingClientRect(); const px = (ev.clientX - r.left) * (W / r.width);
+    const i = Math.max(0, Math.min(labels.length - 1, Math.round(((px - left) / plotW) * (labels.length - 1))));
+    cross.setAttribute("x1", sx(i)); cross.setAttribute("x2", sx(i)); cross.setAttribute("opacity", 1);
+    series.forEach((s, k) => { dots[k].setAttribute("cx", sx(i)); dots[k].setAttribute("cy", sy(s.values[i])); dots[k].setAttribute("opacity", 1); });
+    showTip(`<b>${o.tipLabel ? o.tipLabel(i) : labels[i]}</b><br>` + series.map(s => `${s.name}: ${o.fmt(s.values[i])}`).join("<br>"), ev);
+  });
+  hit.addEventListener("mouseleave", () => { cross.setAttribute("opacity", 0); dots.forEach(d => d.setAttribute("opacity", 0)); hideTip(); });
+}
+
+/* Scatter (one series) with nearest-point hover. */
+function scatter(id, pts, o) {
+  const c = document.getElementById(id);
+  const H = 280, left = 48, bottom = 34, top = 8, right = 10;
+  const [svg, W] = svgFor(c, H);
+  const xmax = scale(Math.max(...pts.map(o.x)), 5).max, ymax = scale(Math.max(...pts.map(o.y))).max;
+  const plotW = W - left - right, plotH = H - top - bottom;
+  const sx = v => left + (v / xmax) * plotW, sy = v => top + plotH - (v / ymax) * plotH;
+  for (const t of ticks(ymax)) { el("line", { x1: left, x2: left + plotW, y1: sy(t), y2: sy(t), stroke: cssv("--grid") }, svg); text(svg, left - 6, sy(t) + 4, fmtInt(t), { "text-anchor": "end", fill: cssv("--muted") }); }
+  for (const t of ticks(xmax, 5)) text(svg, sx(t), top + plotH + 16, fmtInt(t), { "text-anchor": "middle", fill: cssv("--muted") });
+  text(svg, left + plotW, H - 2, o.xTitle, { "text-anchor": "end", fill: cssv("--muted") });
+  text(svg, left + 6, top + 12, o.yTitle, { fill: cssv("--muted") });
+  const col = cssv("--s1");
+  for (const p of pts) el("circle", { cx: sx(o.x(p)), cy: sy(o.y(p)), r: 2.6, fill: col, "fill-opacity": 0.45 }, svg);
+  const ring = el("circle", { r: 5, fill: col, stroke: cssv("--surface"), "stroke-width": 2, opacity: 0 }, svg);
+  const hit = el("rect", { x: left, y: top, width: plotW, height: plotH, fill: "transparent" }, svg);
+  hit.addEventListener("mousemove", ev => {
+    const r = svg.getBoundingClientRect(); const px = (ev.clientX - r.left) * (W / r.width), py = (ev.clientY - r.top) * (H / r.height);
+    let best = null, bd = 1e9;
+    for (const p of pts) { const d = (sx(o.x(p)) - px) ** 2 + (sy(o.y(p)) - py) ** 2; if (d < bd) { bd = d; best = p; } }
+    if (best && bd < 900) { ring.setAttribute("cx", sx(o.x(best))); ring.setAttribute("cy", sy(o.y(best))); ring.setAttribute("opacity", 1); showTip(o.tip(best), ev); }
+    else { ring.setAttribute("opacity", 0); hideTip(); }
+  });
+  hit.addEventListener("mouseleave", () => { ring.setAttribute("opacity", 0); hideTip(); });
+}
+
+/* Tall segmented 100% bar with in-segment labels (labels only when they fit). */
+function segbar(id, parts) {
+  const c = document.getElementById(id);
+  const H = 64; const [svg, W] = svgFor(c, H);
+  const total = parts.reduce((a, p) => a + p.value, 0); let x = 0;
+  parts.forEach((p, i) => {
+    const w = (p.value / total) * W - (i < parts.length - 1 ? 2 : 0);
+    el("rect", { x, y: 0, width: w, height: 40, rx: 4, fill: p.color }, svg);
+    const label = `${p.name} ${fmtPct(p.value / total, 0)}`;
+    if (w > label.length * 7 + 12) text(svg, x + 10, 25, label, { fill: p.ink || "#ffffff", "font-weight": 600 });
+    else text(svg, x + 2, 56, label, { fill: cssv("--ink-2") });
+    const hit = el("rect", { x, y: 0, width: w, height: 40, fill: "transparent" }, svg);
+    hit.addEventListener("mousemove", ev => showTip(`<b>${p.name}</b><br>${fmtPct(p.value / total)} of within-route variance<br>variance ${fmt1(p.value)} min²`, ev));
+    hit.addEventListener("mouseleave", hideTip);
+    x += w + 2;
+  });
+}
+
+/* Diverging horizontal bars around 0 (ratio - 1). */
+function diverging(id, rows, o) {
+  const c = document.getElementById(id);
+  const rowH = 24, top = 4, bottom = 22;
+  const [svg, W] = svgFor(c, top + rows.length * rowH + bottom);
+  const labelW = W < 520 ? 104 : 150;
+  const m = Math.max(...rows.map(r => Math.abs(o.value(r)))) * 1.05;
+  const x0 = labelW + 44, x1 = W - 44, mid = x0 + (x1 - x0) / 2; // room for value labels on both sides
+  const sx = v => mid + (v / m) * ((x1 - x0) / 2);
+  for (const t of [-1, -0.5, 0, 0.5, 1]) { const v = t * m; el("line", { x1: sx(v), x2: sx(v), y1: top, y2: top + rows.length * rowH, stroke: t === 0 ? cssv("--axis") : cssv("--grid") }, svg); }
+  [[-m, "← winter"], [m, "summer →"]].forEach(([v, s]) => text(svg, sx(v), top + rows.length * rowH + 16, s, { "text-anchor": v < 0 ? "start" : "end", fill: cssv("--muted") }));
+  rows.forEach((r, i) => {
+    const y = top + i * rowH, v = o.value(r), color = v >= 0 ? cssv("--div-pos") : cssv("--div-neg");
+    text(svg, labelW - 8, y + rowH / 2 + 4, o.label(r, W < 520), { "text-anchor": "end", fill: cssv("--ink") });
+    if (v >= 0) roundedBar(svg, mid, y + 5, sx(v) - mid, rowH - 10, color, true);
+    else { const g = el("g", { transform: `translate(${2 * mid} 0) scale(-1 1)` }, svg); roundedBar(g, mid, y + 5, mid - sx(v), rowH - 10, color, true); }
+    text(svg, v >= 0 ? sx(v) + 6 : sx(v) - 6, y + rowH / 2 + 4, o.endLabel(r), { "text-anchor": v >= 0 ? "start" : "end", fill: cssv("--ink-2") });
+    const hit = el("rect", { x: 0, y, width: W, height: rowH, fill: "transparent" }, svg);
+    hit.addEventListener("mousemove", ev => showTip(o.tip(r), ev)); hit.addEventListener("mouseleave", hideTip);
+  });
+}
+
+/* Grouped vertical bars, 2 series. */
+function groupbar(id, cats, series, o) {
+  const c = document.getElementById(id);
+  const H = 220, left = 40, bottom = 26, top = 8;
+  const [svg, W] = svgFor(c, H);
+  const max = scale(Math.max(...series.flatMap(s => s.values))).max, plotH = H - top - bottom;
+  const sy = v => top + plotH - (v / max) * plotH;
+  for (const t of ticks(max)) { el("line", { x1: left, x2: W - 4, y1: sy(t), y2: sy(t), stroke: cssv("--grid") }, svg); text(svg, left - 6, sy(t) + 4, fmtInt(t), { "text-anchor": "end", fill: cssv("--muted") }); }
+  const step = (W - left - 4) / cats.length, bw = Math.min(28, (step - 14) / series.length);
+  cats.forEach((cat, i) => {
+    const gx = left + i * step + (step - bw * series.length - 2) / 2;
+    series.forEach((s, k) => {
+      const x = gx + k * (bw + 2), v = s.values[i];
+      roundedBar(svg, x, sy(v), bw, top + plotH - sy(v), s.color, false);
+    });
+    text(svg, left + i * step + step / 2, H - 8, cat, { "text-anchor": "middle", fill: cssv("--muted") });
+    const hit = el("rect", { x: left + i * step, y: top, width: step, height: plotH, fill: "transparent" }, svg);
+    hit.addEventListener("mousemove", ev => showTip(`<b>${cat} mi</b><br>` + series.map(s => `${s.name}: ${o.fmt(s.values[i])}`).join("<br>"), ev));
+    hit.addEventListener("mouseleave", hideTip);
+  });
+  el("line", { x1: left, x2: W - 4, y1: top + plotH, y2: top + plotH, stroke: cssv("--axis") }, svg);
+}
+function legend(id, items) {
+  document.getElementById(id).innerHTML = items.map(i => `<span><i style="background:${i.color}"></i>${i.name}</span>`).join("");
+}
+
+/* ---------- content ---------- */
+const D = DATA, W0 = D.window[0], ML = D.ml;
+const set = (id, html) => { document.getElementById(id).innerHTML = html; };
+document.querySelectorAll(".n-airports").forEach(e => e.textContent = W0.airports);
+document.querySelectorAll(".n-routes").forEach(e => e.textContent = fmtInt(D.routes_ranked_n));
+document.querySelectorAll(".minroute").forEach(e => e.textContent = fmtInt(D.min_route_flights));
+set("meta", `Period ${fmtDate(W0.first_date)} – ${fmtDate(W0.last_date)} · ${fmtInt(W0.scheduled)} scheduled flights`);
+set("matchrate", fmtPct(D.registry_matched_share, 1));
+set("generated", `Report generated ${D.generated_at.slice(0, 10)}.`);
+
+const conc = Object.fromEntries(D.airport_concentration.map(r => [r.rk, r.cumulative_share]));
+const vc = D.variance_components[0], vsum = vc.var_taxi_out + vc.var_air + vc.var_taxi_in;
+const top1 = D.airports_top[0], pair1 = D.routes_top[0];
+const hours = D.hourly, peak = hours.reduce((a, b) => b.flights > a.flights ? b : a);
+const wk = D.weekday, wkMax = wk.reduce((a, b) => b.avg_flights_per_day > a.avg_flights_per_day ? b : a), wkMin = wk.reduce((a, b) => b.avg_flights_per_day < a.avg_flights_per_day ? b : a);
+const mo = D.monthly, moMax = mo.reduce((a, b) => b.per_day > a.per_day ? b : a), moMin = mo.reduce((a, b) => b.per_day < a.per_day ? b : a);
+const busiest = D.daily_extremes.filter(d => d.kind === "busiest")[0], quietest = D.daily_extremes.filter(d => d.kind === "quietest")[0];
+const sea = D.seasonal_airports, va = D.route_variability_abs, vr = D.route_variability_rel, vl = D.route_variability_least;
+const jet = r => D.direction_pairs.filter(x => x.route === r).sort((a, b) => a.mon - b.mon).map(x => x.median_air_min);
+const jfkLax = jet("JFK-LAX"), laxJfk = jet("LAX-JFK");
+const M = ML.models, gb = M.gradient_boosting, sch = M.airline_schedule, adj = M.airline_schedule_minus_padding;
+const airportName = code => { const a = D.airports_top.find(x => x.airport === code); return a ? `${code} (${a.city.split(",")[0]})` : code; };
+
+document.getElementById("tiles").innerHTML = [
+  [fmtInt(W0.operated), "operated flights"], [W0.airports, "airports"], [fmtInt(W0.routes), "directional routes"],
+  [W0.carriers, "reporting carriers"],
+].map(([v, k]) => `<div class="tile"><div class="v">${v}</div><div class="k">${k}</div></div>`).join("");
+
+set("answers", [
+  `<b>Traffic is highly concentrated.</b> ${airportName(top1.airport)} is the busiest airport with ${fmtInt(top1.movements)} movements; the top 20 of ${W0.airports} airports handle ${fmtPct(conc[20], 0)} of departures and the top 100 handle ${fmtPct(conc[100], 0)}. The busiest city pair is ${pair1.city_pair.replace("-", "–")} (${fmtInt(pair1.flights)} flights, ${pair1.carriers} carriers).`,
+  `<b>Traffic follows a morning bank, a weekly dip and a summer peak.</b> Departures peak at ${hh(peak.dep_hour)} (${fmtInt(peak.per_day)} a day), Saturday is ${fmtPct(1 - wkMin.avg_flights_per_day / wkMax.avg_flights_per_day, 0)} quieter than Friday, and ${ymLong(moMax.month)} averaged ${fmtInt(moMax.per_day)} flights a day vs ${fmtInt(moMin.per_day)} in ${ymLong(moMin.month)}.`,
+  `<b>Long westbound flights from New York are the least predictable.</b> ${va[0].route.replace("-", "→")} varies by ${fmtInt(va[0].p10_p90_spread)} minutes between its 10th and 90th percentile. Within a route, taxi-out contributes ${fmtPct(vc.var_taxi_out / vsum, 0)} of the variance, airborne time ${fmtPct(vc.var_air / vsum, 0)} and taxi-in ${fmtPct(vc.var_taxi_in / vsum, 0)}.`,
+  `<b>Only marginally.</b> A gradient-boosting model predicts duration within ${fmt1(gb.mae)} minutes on average, ${fmtPct(1 - gb.mae / sch.mae, 0)} better than the airline's published schedule, but just ${fmtPct(1 - gb.mae / adj.mae, 0)} better than the schedule corrected for average padding. The remaining variation (congestion, winds) is not in the data.`,
+].map(s => `<li>${s}</li>`).join(""));
+
+set("q1-text", `Over twelve months, ${fmtInt(W0.operated)} flights operated between ${W0.airports} airports. The four largest hubs (Chicago O'Hare, Denver, Atlanta and Dallas/Fort Worth) each handled more than 600,000 movements, at least 1.5 times the fifth (Phoenix, about 394,000). Hub-and-spoke networks concentrate traffic: a handful of airports carry most departures.`);
+set("q2-text", `Traffic is shaped by schedules, not demand alone. Departures start at 05:00, peak in the 06:00–08:00 morning bank, hold a plateau through the day and taper from 19:00; almost nothing departs between 01:00 and 04:59. The week dips on Tuesday, Wednesday and especially Saturday. Across the year, ${ymLong(moMin.month)} was the quietest month, partly because a winter storm forced mass weather cancellations (on ${fmtDate(quietest.flight_date)} only ${fmtInt(quietest.n)} flights operated), while the busiest single day was ${fmtDate(busiest.flight_date)} with ${fmtInt(busiest.n)} flights. Seasonality also differs by airport: leisure and northern destinations peak in summer, Florida and desert resorts in winter.`);
+set("q3-text", `For each directional route with at least ${fmtInt(D.min_route_flights)} completed flights (${fmtInt(D.routes_ranked_n)} routes), I measured how much gate-to-gate time varies. The spread between a route's 10th and 90th percentile shows the range a planner must cover.`);
+set("q3-rel", `<b>Winds are visible in the airborne times.</b> JFK→LAX flies into the jet stream: its median airborne time is ${jfkLax[0]} minutes in January vs ${jfkLax[6]} in July, while LAX→JFK is fastest in winter (${laxJfk[0]} vs ${laxJfk[6]} minutes). Seasonal winds shift a cross-country flight by about half an hour; a model can learn the seasonal average from the month, but not the day-to-day winds behind the remaining spread.</p><p><b>Relative variability</b> tells a different story: short feeder hops into congested hubs (${vr.slice(0, 3).map(r => r.route.replace("-", "→")).join(", ")}) have a standard deviation of almost ${fmtPct(vr[0].cv, 0)} of their typical duration, likely because the same minutes of taxi congestion weigh heavily on a 50-minute flight. The most predictable routes in relative terms are long flights between Hawaii and the West Coast (${vl[0].route.replace("-", "→")}: ${fmtPct(vl[0].cv, 1)}), where taxi time is small next to five-plus hours in the air.`);
+set("q4-text", `I trained models to predict a flight's actual gate-to-gate time using only information known when it is scheduled: route, carrier, scheduled departure and arrival hour, weekday, month, distance, the airline's scheduled block time, and aircraft model and age from the FAA registry. To test honestly, models were trained on Oct 2025 – Jun 2026 and evaluated on Jul – Sep 2026, months they never saw. The key benchmark is the airline's own schedule, which already encodes route experience.`);
+set("testrows", fmtInt(ML.rows.test));
+
+/* tables + charts */
+function render() {
+  hbar("c-airports", D.airports_top.slice(0, 15), { label: r => r.airport, value: r => r.movements, labelW: 56,
+    tick: kfmt, tip: r => `<b>${r.airport}</b> ${r.city}<br>${fmtInt(r.movements)} movements<br>${fmtInt(r.departures)} departures · ${fmtInt(r.arrivals)} arrivals` });
+  hbar("c-pairs", D.routes_top.slice(0, 10), { label: r => r.city_pair.replace("-", "–"), value: r => r.flights, labelW: 92,
+    tick: kfmt, tip: r => `<b>${r.city_pair.replace("-", "–")}</b><br>${fmtInt(r.flights)} flights · ${fmtInt(r.distance_mi)} mi<br>${r.carriers} carriers` });
+  hbar("c-carriers", D.carriers_volume, { label: r => r.name, value: r => r.share, labelW: 150, tick: t => fmtPct(t, 0),
+    tip: r => `<b>${r.name}</b> (${r.carrier}, ${r.carrier_type})<br>${fmtInt(r.flights)} flights · ${fmtPct(r.share)}` });
+  vbar("c-hourly", hours, { label: r => String(r.dep_hour).padStart(2, "0"), value: r => r.per_day,
+    tip: r => `<b>${hh(r.dep_hour)}</b><br>${fmtInt(r.per_day)} departures per day` });
+  vbar("c-weekday", wk, { label: r => WEEKDAYS[r.day_of_week - 1], value: r => r.avg_flights_per_day, height: 200,
+    tip: r => `<b>${WEEKDAYS[r.day_of_week - 1]}</b><br>${fmtInt(r.avg_flights_per_day)} flights per day (${r.days} days)` });
+  lines("c-monthly", mo.map(m => ym(m.month)), [{ name: "flights/day", color: cssv("--s1"), values: mo.map(m => m.per_day) }],
+    { fmt: fmtInt, right: 76 });
+  const seaRows = [...sea.slice(0, 8), ...sea.slice(-8)];
+  legend("lg-seasonal", [{ name: "busier in summer", color: cssv("--div-pos") }, { name: "busier in winter", color: cssv("--div-neg") }]);
+  diverging("c-seasonal", seaRows, { label: (r, narrow) => narrow ? r.airport : `${r.airport} ${r.city.split(",")[0].split("/")[0]}`, value: r => Math.log2(r.summer_to_winter),
+    endLabel: r => `${r.summer_to_winter.toFixed(2)}×`,
+    tip: r => `<b>${r.airport}</b> ${r.city}<br>summer ${fmt1(r.summer_per_day)}/day · winter ${fmt1(r.winter_per_day)}/day<br>ratio ${r.summer_to_winter.toFixed(2)}×` });
+  hbar("c-variability", va.slice(0, 12), { label: r => r.route.replace("-", "→"), value: r => r.p10_p90_spread, labelW: 84,
+    tip: r => `<b>${r.route.replace("-", "→")}</b> · ${fmtInt(r.distance_mi)} mi<br>median ${fmtInt(r.median_min)} min · P10–P90 spread ${fmtInt(r.p10_p90_spread)} min<br>SD taxi-out ${fmt1(r.sd_taxi_out)} · airborne ${fmt1(r.sd_air)} · taxi-in ${fmt1(r.sd_taxi_in)}<br>${fmtInt(r.flights)} flights` });
+  scatter("c-scatter", D.route_spread_vs_distance, { x: p => p.distance_mi, y: p => p.p10_p90_spread, xTitle: "distance (miles)", yTitle: "P10–P90 spread (minutes)",
+    tip: p => `<b>${p.route.replace("-", "→")}</b><br>${fmtInt(p.distance_mi)} mi · spread ${fmtInt(p.p10_p90_spread)} min<br>${fmtInt(p.flights)} flights` });
+  segbar("c-components", [
+    { name: "Taxi-out", value: vc.var_taxi_out, color: cssv("--s1") },
+    { name: "Airborne", value: vc.var_air, color: cssv("--s2") },
+    { name: "Taxi-in", value: vc.var_taxi_in, color: cssv("--s3") }]);
+  hbar("c-taxi", D.taxi_out_airports.slice(0, 10), { label: r => r.airport, value: r => r.sd_taxi_out, labelW: 56, tick: t => t + " min",
+    tip: r => `<b>${r.airport}</b> ${r.city}<br>taxi-out average ${fmt1(r.avg_taxi_out)} min · SD ${fmt1(r.sd_taxi_out)} · 90th pct ${fmtInt(r.p90_taxi_out)} min<br>${fmtInt(r.flights)} departures` });
+  legend("lg-jet", [{ name: "JFK → LAX (westbound)", color: cssv("--s1") }, { name: "LAX → JFK (eastbound)", color: cssv("--s2") }]);
+  lines("c-jet", MONTHS, [{ name: "westbound", color: cssv("--s1"), values: jfkLax }, { name: "eastbound", color: cssv("--s2"), values: laxJfk }],
+    { fmt: v => fmtInt(v) + " min", right: 82 });
+  const models = [["Airline schedule (as published)", sch], ["Route median (training months)", M.route_median],
+    ["Schedule minus average padding", adj], ["Ridge regression", M.ridge], ["Gradient boosting", gb]];
+  hbar("c-models", models, { label: r => r[0], value: r => r[1].mae, labelW: 210, tick: t => t + " min",
+    color: r => r[1] === gb ? cssv("--s1") : cssv("--neutral"), endLabel: r => fmt1(r[1].mae),
+    tip: r => `<b>${r[0]}</b><br>MAE ${fmt1(r[1].mae)} min · RMSE ${fmt1(r[1].rmse)} min<br>within 10 min: ${fmtPct(r[1].within_10_min, 0)}` });
+  const bands = Object.keys(ML.error_by_distance);
+  legend("lg-errdist", [{ name: "Gradient boosting", color: cssv("--s1") }, { name: "Schedule minus padding", color: cssv("--s2") }]);
+  groupbar("c-errdist", bands, [
+    { name: "Gradient boosting", color: cssv("--s1"), values: bands.map(b => ML.error_by_distance[b].model_mae) },
+    { name: "Schedule minus padding", color: cssv("--s2"), values: bands.map(b => ML.error_by_distance[b].schedule_adj_mae) }],
+    { fmt: v => fmt1(v) + " min" });
+  const imp = Object.entries(ML.permutation_importance_mae_min).slice(0, 8);
+  const pretty = { route_median_train: "Route median duration", crs_elapsed_min: "Airline scheduled time", origin: "Origin airport", dest: "Destination airport",
+    distance_mi: "Distance", carrier: "Carrier", aircraft_model: "Aircraft model", arr_hour: "Scheduled arrival hour", dep_hour: "Scheduled departure hour",
+    day_of_week: "Weekday", month: "Month", aircraft_age: "Aircraft age" };
+  hbar("c-importance", imp, { label: r => pretty[r[0]] || r[0], value: r => Math.max(0, r[1]), labelW: 170, tick: t => t + " min",
+    tip: r => `<b>${pretty[r[0]] || r[0]}</b><br>MAE rises by ${r[1].toFixed(3)} min when shuffled` });
+}
+
+function tables() {
+  const T = (id, cols, rows) => tableView(document.getElementById(id), cols, rows);
+  T("c-airports", [{ h: "Airport", f: r => r.airport }, { h: "City", f: r => r.city }, { h: "Movements", n: 1, f: r => fmtInt(r.movements) }, { h: "Departures", n: 1, f: r => fmtInt(r.departures) }, { h: "Arrivals", n: 1, f: r => fmtInt(r.arrivals) }], D.airports_top);
+  T("c-pairs", [{ h: "City pair", f: r => r.city_pair }, { h: "Flights", n: 1, f: r => fmtInt(r.flights) }, { h: "Miles", n: 1, f: r => fmtInt(r.distance_mi) }, { h: "Carriers", n: 1, f: r => r.carriers }], D.routes_top);
+  T("c-carriers", [{ h: "Carrier", f: r => `${r.name} (${r.carrier})` }, { h: "Type", f: r => r.carrier_type }, { h: "Flights", n: 1, f: r => fmtInt(r.flights) }, { h: "Share", n: 1, f: r => fmtPct(r.share) }], D.carriers_volume);
+  T("c-hourly", [{ h: "Hour", f: r => hh(r.dep_hour) }, { h: "Departures/day", n: 1, f: r => fmtInt(r.per_day) }, { h: "Total", n: 1, f: r => fmtInt(r.flights) }], hours);
+  T("c-weekday", [{ h: "Weekday", f: r => WEEKDAYS[r.day_of_week - 1] }, { h: "Flights/day", n: 1, f: r => fmtInt(r.avg_flights_per_day) }, { h: "Days", n: 1, f: r => r.days }], wk);
+  T("c-monthly", [{ h: "Month", f: r => ym(r.month) }, { h: "Flights/day", n: 1, f: r => fmtInt(r.per_day) }, { h: "Total", n: 1, f: r => fmtInt(r.flights) }], mo);
+  T("c-seasonal", [{ h: "Airport", f: r => `${r.airport} ${r.city}` }, { h: "Summer/day", n: 1, f: r => fmt1(r.summer_per_day) }, { h: "Winter/day", n: 1, f: r => fmt1(r.winter_per_day) }, { h: "Ratio", n: 1, f: r => r.summer_to_winter.toFixed(2) }], [...sea.slice(0, 8), ...sea.slice(-8)]);
+  T("c-variability", [{ h: "Route", f: r => r.route }, { h: "Miles", n: 1, f: r => fmtInt(r.distance_mi) }, { h: "Median min", n: 1, f: r => fmtInt(r.median_min) }, { h: "P10–P90", n: 1, f: r => fmtInt(r.p10_p90_spread) }, { h: "SD taxi-out", n: 1, f: r => fmt1(r.sd_taxi_out) }, { h: "SD airborne", n: 1, f: r => fmt1(r.sd_air) }, { h: "SD taxi-in", n: 1, f: r => fmt1(r.sd_taxi_in) }, { h: "Flights", n: 1, f: r => fmtInt(r.flights) }], va);
+  T("c-scatter", [{ h: "Route", f: r => r.route }, { h: "Miles", n: 1, f: r => fmtInt(r.distance_mi) }, { h: "P10–P90 min", n: 1, f: r => fmtInt(r.p10_p90_spread) }, { h: "Flights", n: 1, f: r => fmtInt(r.flights) }], [...D.route_spread_vs_distance].sort((a, b) => b.p10_p90_spread - a.p10_p90_spread));
+  T("c-components", [{ h: "Phase", f: r => r[0] }, { h: "Variance (min²)", n: 1, f: r => fmt1(r[1]) }, { h: "Share", n: 1, f: r => fmtPct(r[1] / vsum) }], [["Taxi-out", vc.var_taxi_out], ["Airborne", vc.var_air], ["Taxi-in", vc.var_taxi_in]]);
+  T("c-taxi", [{ h: "Airport", f: r => `${r.airport} ${r.city}` }, { h: "Avg", n: 1, f: r => fmt1(r.avg_taxi_out) }, { h: "SD", n: 1, f: r => fmt1(r.sd_taxi_out) }, { h: "90th pct", n: 1, f: r => fmtInt(r.p90_taxi_out) }], D.taxi_out_airports);
+  T("c-jet", [{ h: "Month", f: (r, i) => r.m }, { h: "JFK→LAX min", n: 1, f: r => fmtInt(r.w) }, { h: "LAX→JFK min", n: 1, f: r => fmtInt(r.e) }], MONTHS.map((m, i) => ({ m, w: jfkLax[i], e: laxJfk[i] })));
+  T("c-errdist", [{ h: "Distance (mi)", f: r => r[0] }, { h: "Flights", n: 1, f: r => fmtInt(r[1].n) }, { h: "Model MAE", n: 1, f: r => fmt1(r[1].model_mae) }, { h: "Schedule−padding MAE", n: 1, f: r => fmt1(r[1].schedule_adj_mae) }], Object.entries(ML.error_by_distance));
+  T("c-importance", [{ h: "Feature", f: r => r[0] }, { h: "MAE increase (min)", n: 1, f: r => r[1].toFixed(3) }], Object.entries(ML.permutation_importance_mae_min));
+  const rows = [["Airline schedule (as published)", sch], ["Schedule minus average padding", adj], ["Route median (training months)", M.route_median], ["Ridge regression", M.ridge], ["Gradient boosting", gb]];
+  document.getElementById("t-models").innerHTML = "<thead><tr><th>Approach</th><th class='n'>MAE</th><th class='n'>RMSE</th><th class='n'>Median error</th><th class='n'>Within 10 min</th><th class='n'>Bias</th></tr></thead><tbody>" +
+    rows.map(([n, m]) => `<tr class="${m === gb ? "best" : ""}"><td>${n}</td><td class="n">${fmt1(m.mae)}</td><td class="n">${fmt1(m.rmse)}</td><td class="n">${fmt1(m.median_abs_error)}</td><td class="n">${fmtPct(m.within_10_min, 0)}</td><td class="n">${(m.bias >= 0 ? "+" : "") + fmt1(m.bias)}</td></tr>`).join("") + "</tbody>";
+}
+
+document.getElementById("concentration").innerHTML = [[conc[1], "of departures at the single busiest airport"], [conc[20], "at the top 20 airports"], [conc[100], `at the top 100 of ${W0.airports}`]]
+  .map(([v, k]) => `<div class="tile"><div class="v">${fmtPct(v, 0)}</div><div class="k">${k}</div></div>`).join("");
+set("q4-conclusion", `<b>Answer:</b> machine learning predicts duration well in absolute terms (R² ${gb.r2.toFixed(2)}, ${fmtPct(gb.within_10_min, 0)} of flights within 10 minutes), but almost all of that skill comes from two features the airline already knows: the route's typical duration and its own scheduled time. Against the schedule corrected for average padding (${fmt1(adj.padding_removed_min)} minutes), the model is only ${fmtPct(1 - gb.mae / adj.mae, 0)} better in MAE and slightly worse in RMSE. It helps on short flights and loses on long ones, where winds dominate. Aircraft age adds nothing. Explaining the rest needs data this dataset does not contain: real-time airport congestion and upper-air winds.`);
+render(); tables();
+let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(render, 150); });
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
+</script>
+</body>
+</html>
