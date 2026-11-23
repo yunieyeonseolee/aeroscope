@@ -1,0 +1,69 @@
+# AeroScope: Aviation Operations & Delay Intelligence
+
+A reproducible data pipeline and analysis of **every scheduled US domestic flight by reporting
+carriers, Oct 2025 – Sep 2026 (7,057,696 flights)**, using official US DOT data. It answers where,
+when and why flights are late or cancelled, and (Phase 2) whether late arrivals can be predicted before departure.
+
+All data is real and official: **BTS Airline On-Time Performance** and the **FAA Aircraft Registry**
+(both US government, public domain). Spec: [docs/SPEC.md](docs/SPEC.md).
+
+## Findings (Oct 2025 – Sep 2026)
+OTP = completed flights arriving < 15 min late ÷ completed flights (DOT definition).
+
+- **Overall:** 76.8% on time; Feb 2026 best (80.2%), Jul 2026 worst (71.7%); Jan 2026 had the most cancellations (4.7%).
+- **Time of day is the strongest pattern:** 91.5% on time for 05:00 departures, falling steadily to 66.5% by 20:00.
+  Delays propagate through the day. **Late-arriving aircraft cause 40% of all delay minutes**, more than carrier
+  issues (33%), the air traffic system (21%) or weather (6%).
+- **Airlines:** Envoy (80.7%) and Delta (80.7%) lead. Spirit (69.7%), JetBlue (70.9%) and Frontier (72.5%) trail.
+  Spirit and PSA cancel the most (5.2%, 4.9%).
+- **Airports (≥5,000 flights):** Dallas Love (33.5% of departures delayed 15+ min), Fort Lauderdale, Chicago Midway and
+  Nashville have the highest departure-delay rates. Chicago O'Hare, the busiest, has 69.9% OTP.
+- **Distance:** longer flights are *not* later. 2,000+ mile flights arrive 5.4 min late on average vs 9.1 min for
+  short hops, and recover 8.2 min in the air vs 4.8 (schedule padding).
+- **Weather cancels, delays don't:** weather is 6% of delay minutes but 60% of cancellations (81,628 of 135,189).
+- **Aircraft age:** cancellations rise with age (1.1% at 0–4 years → 2.1% at 15–19) and so do carrier-caused delay
+  minutes per flight (4.35 → 6.50 at 20+). OTP shows no clear trend. Fleet age is confounded with airline; see
+  `v_aircraft_age` by carrier.
+
+## Pipeline
+```
+BTS monthly zips ─▶ download (retry, SHA-256, provenance) ─▶ parse (40 of 109 cols, ~3 s/month)
+  ─▶ validate (11 rules) ─▶ COPY into month partition (one transaction per file)
+  ─▶ materialised views ─▶ SQL / CSV / Excel  (FAA registry joined on tail number)
+```
+- **Idempotent:** an unchanged file is skipped; a revised BTS file replaces its month atomically; a corrupt download never touches loaded data.
+- **Measured:** 12 files, 7,057,696 rows, **0 rejected**, 158 delay-cause warnings, 18,465 flights without a tail number.
+  About 7 s to load a month (parse 3.5 s, COPY 2.6 s); the full year took 18 min, mostly download time. Database 1.4 GB.
+- **Registry join:** 99.38% of flights matched an FAA-registered aircraft. 0.36% are not in the current registry (likely sold or re-registered since); 0.26% have no tail number.
+- **Reconciliation:** Excel formulas recompute OTP from counts and match SQL for 12/12 months and 14/14 carriers (evaluated with the `formulas` engine).
+
+## Quick start
+```bash
+python3 -m venv .venv && source .venv/bin/activate && pip install -e ".[dev]"
+cp .env.example .env && createdb aeroscope && createdb aeroscope_test
+python -m aeroscope db-upgrade
+python -m aeroscope ingest                 # Oct 2025 – Sep 2026 (config/aeroscope.yaml); ~350 MB download
+# FAA registry: the site refuses automated downloads. Save
+# https://registry.faa.gov/database/ReleasableAircraft.zip to data/raw/faa/ in a browser, then:
+python -m aeroscope load-faa
+python -m aeroscope export                 # reports/exports/*.csv + reports/excel/AeroScope_Operations.xlsx
+psql aeroscope -f sql/analytics.sql        # every spec question
+psql aeroscope -f sql/data_quality.sql     # provenance, quarantine, gaps, reconciliation
+pytest -q                                  # 30 tests (PostgreSQL ones use aeroscope_test)
+```
+
+## Limitations
+- US domestic flights by carriers that report to DOT only. Regional carriers (Envoy, SkyWest, PSA, Republic) fly for mainline brands and are reported separately.
+- Delay causes exist only for flights 15+ min late, as reported by airlines.
+- The FAA registry is a current snapshot (20 Nov 2026), not history. A reused N-number joins to today's aircraft: implausible build years are labelled `suspect` and excluded from age analysis.
+- FAA reference data is uneven: manufacturer names vary ("EMBRAER", "EMBRAER S A", "YABORA…") and seat counts are certification values, not cabin layouts. Model comparisons are also confounded by airline.
+- **Privacy:** the registry contains owners' names and addresses. AeroScope reads only aircraft columns (allow-list, enforced by a test).
+- Power BI dashboard: not built yet (needs Windows).
+
+## Status
+| Phase | State |
+|---|---|
+| Phase 1: ingest, validation, PostgreSQL, SQL, Excel | done |
+| Power BI | pending (Windows) |
+| Phase 2: delay prediction | next |
+| OPDI (European volumes) | optional |

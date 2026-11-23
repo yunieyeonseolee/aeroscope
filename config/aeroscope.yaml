@@ -1,0 +1,40 @@
+# AeroScope configuration (docs/SPEC.md).
+window:
+  first_month: "2025-10"
+  last_month: "2026-09"
+
+bts:
+  # Monthly "prezipped" On-Time Reporting Carrier On-Time Performance files.
+  url_template: "https://transtats.bts.gov/PREZIP/On_Time_Reporting_Carrier_On_Time_Performance_1987_present_{year}_{month}.zip"
+  raw_dir: data/raw/bts
+
+faa:
+  # Automated downloads are refused (403). Download in a browser and save to raw_dir.
+  url: "https://registry.faa.gov/database/ReleasableAircraft.zip"
+  raw_dir: data/raw/faa
+
+validation:
+  max_distance_mi: 6000
+  cause_sum_tolerance_min: 1
+
+reporting:
+  min_flights_for_ranking: 500   # airports/routes below this volume are excluded from rankings
+  top_n: 50
+
+# Reporting (operating) carriers. Regional carriers fly for mainline brands.
+carriers:
+  AA: {name: American Airlines, type: mainline}
+  AS: {name: Alaska Airlines, type: mainline}
+  B6: {name: JetBlue Airways, type: mainline}
+  DL: {name: Delta Air Lines, type: mainline}
+  F9: {name: Frontier Airlines, type: ultra-low-cost}
+  G4: {name: Allegiant Air, type: ultra-low-cost}
+  HA: {name: Hawaiian Airlines, type: mainline}
+  NK: {name: Spirit Air Lines, type: ultra-low-cost}
+  UA: {name: United Air Lines, type: mainline}
+  WN: {name: Southwest Airlines, type: mainline}
+  MQ: {name: Envoy Air, type: regional}
+  OH: {name: PSA Airlines, type: regional}
+  OO: {name: SkyWest Airlines, type: regional}
+  YX: {name: Republic Airways, type: regional}
+  9E: {name: Endeavor Air, type: regional}
