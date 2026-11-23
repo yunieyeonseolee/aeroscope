@@ -1,94 +1,158 @@
-# AeroScope: Aviation Operations & Delay Intelligence
+# AeroScope: US Air Traffic & Operational Efficiency
 
-A reproducible data pipeline and analysis of **every scheduled US domestic flight by reporting
-carriers, Oct 2025 – Sep 2026 (7,057,696 flights)**, using official US DOT data. It answers where,
-when and why flights are late or cancelled, and (Phase 2) whether late arrivals can be predicted before departure.
+AeroScope is a data project built on **every scheduled US domestic flight from October 2025 to September 2026:
+7,057,696 flights** published by the US Department of Transportation. It covers the full path from raw government files
+to answers: a tested ingestion pipeline, a PostgreSQL warehouse, SQL analysis, a flight-duration model, and an
+interactive case-study website.
 
-All data is real and official: **BTS Airline On-Time Performance** and the **FAA Aircraft Registry**
-(both US government, public domain). Spec: [docs/SPEC.md](docs/SPEC.md).
+The analysis focuses on **air traffic and operational efficiency**: where traffic concentrates, when it peaks, which
+routes have the least predictable flight times, and whether machine learning can predict flight duration better than
+the airline's own schedule.
 
-## Interactive case-study site
-`python -m aeroscope.site.build --refresh` builds a static site in `reports/site/` (deploy the folder as-is):
-- **Overview:** the four questions and answers, and how the project pivoted from fare data (FareScope) to flight operations.
-- **Dashboard:** month / airline / airport filters over pre-aggregated cubes of all 7M flights (exact for any combination), plus a route explorer with duration distribution, variance by phase and the jet-stream comparison.
-- **How it's built:** a clickable pipeline with measured numbers, the 12 validation rules with real counts, SHA-256 provenance per file, partition sizes, tests, the SQL behind the findings, bugs caught, and design decisions.
-- **Model:** chronological split, allowed vs forbidden features, baselines, and a "predict a flight" widget (the trained model's predictions, precomputed for the 150 busiest routes).
-- **For roles:** a "View as" lens that highlights what matters for systems, business, operations, consulting and data/AI roles.
+---
 
-Preview locally: `python -m http.server -d reports/site 8000`.
+## Research questions and findings
 
-## Research report
-**Focus: Air Traffic & Operational Efficiency.** A standalone web report (`reports/web/index.html`, no external
-dependencies, light and dark mode, a table view for every chart) answers:
-1. **Which airports and routes carry the most traffic?** ORD, DEN, ATL and DFW each handled 600k+ movements; the top 20 of 361 airports handle 52% of departures and the top 100 handle 91%. Busiest city pair: LAX–SFO (23,041 flights).
-2. **How does traffic vary across hours, weekdays and seasons?** Peak at 07:00 (1,415 departures/day), Saturday 14% below Friday, June 2026 19,919 flights/day vs January 2026 16,722 (incl. the 24–26 Jan storm). Portland ME is 2.3× busier in summer; West Palm Beach is 2.2× busier in winter.
-3. **Which routes have the most variable flight duration?** Long westbound flights from New York (EWR→SFO: 62 min between P10 and P90). Within routes, taxi-out drives 45% of duration variance, airborne time 34%, taxi-in 20%. The jet stream adds about 33 min to JFK→LAX in January vs July.
-4. **Can ML predict flight duration?** Only marginally. Gradient boosting (chronological test, Jul–Sep 2026) has an MAE of 9.96 min vs 12.02 for the published schedule, but only 2% better than the schedule corrected for average padding (10.20), and slightly worse in RMSE. Route median and scheduled time carry almost all the signal; aircraft age adds nothing.
+| # | Question | Finding |
+|---|---|---|
+| 1 | Which airports and routes carry the most traffic? | Traffic is highly concentrated. Chicago O'Hare, Denver, Atlanta and Dallas/Fort Worth each handled over 600,000 takeoffs and landings. The top 20 of 361 airports handle **52%** of departures; the top 100 handle **91%**. The busiest city pair is Los Angeles–San Francisco (23,041 flights). |
+| 2 | How does traffic change by hour, weekday and season? | Departures peak at **07:00** (about 1,415 per day). Saturday is **14%** quieter than Friday. June 2026 averaged 19,919 flights a day vs 16,722 in January 2026, which included a winter storm (on 25 Jan, 44% of flights were cancelled for weather). Portland, Maine is 2.3× busier in summer; West Palm Beach is 2.2× busier in winter. |
+| 3 | Which routes have the least predictable flight time? | Long westbound flights from New York. Newark→San Francisco varies by **62 minutes** between its 10th and 90th percentile. Within a route, **taxi-out** accounts for 45% of the variation, time in the air 34% and taxi-in 20%. Prevailing winds make New York→Los Angeles about 33 minutes longer in January than in July. |
+| 4 | Can a model predict flight duration better than the schedule? | Only slightly. A gradient-boosting model is off by **10.0 minutes** on average vs 12.0 for the published schedule, but only **2%** better than the schedule corrected for average padding, and slightly worse on RMSE. Almost all of its accuracy comes from the route's typical duration and the scheduled time; aircraft age adds nothing. Weather and wind data would be the next step. |
+
+Other patterns in the data: 76.8% of flights arrived on time (less than 15 minutes late); on-time performance falls
+from 91.5% for 05:00 departures to 66.5% by 20:00 as delays build up during the day; and late-arriving aircraft cause
+40% of all delay minutes.
+
+---
+
+## What's in the project
+
+**Data pipeline**
+- Downloads the monthly BTS files with retries, backoff and a circuit breaker, and records each file's SHA-256
+  fingerprint, size and publication date.
+- Parses 40 of the 109 source columns with explicit types (about 3.5 seconds per month).
+- Applies 12 validation rules. Rows that fail are kept in a quarantine table with the rule and line number, never
+  silently dropped. On the real data, **0 of 7,057,696 rows were rejected** and 18,623 were flagged with warnings.
+- Loads each month into a month-partitioned PostgreSQL table in a single transaction. Re-running with an unchanged file
+  does nothing; a revised file replaces its month; a corrupt download leaves existing data untouched.
+
+**Analysis**
+- Materialised views pre-aggregate the 7 million rows; reporting views and SQL queries answer each research question.
+- The FAA Aircraft Registry is joined on tail number to add aircraft model and age (99.4% of flights matched). Only
+  aircraft columns are read; the registry's owner names and addresses never enter the database.
+
+**Model**
+- Predicts actual gate-to-gate time using only what is known when a flight is scheduled.
+- Trained on October 2025 – June 2026 and tested on July – September 2026, so it is always judged on months it has not
+  seen.
+- Compared against strong baselines, including the airline's scheduled time. A unit test fails if any feature measured
+  during the flight (taxi time, delays and so on) is used.
+
+**Interactive case-study site**
+A static website (no frameworks or chart libraries) with five sections:
+- **Overview:** the questions, the answers and the project history.
+- **Dashboard:** filters by month, airline and airport, plus a route explorer. Figures are calculated from the full
+  dataset in the browser, so they match the SQL results exactly.
+- **How it's built:** the pipeline step by step, data-quality rules with real counts, source-file fingerprints, SQL
+  queries with results, and issues found during testing.
+- **Model:** the evaluation, plus a duration estimator for the 150 busiest routes.
+- **By role:** what the project shows for systems, business, operations, consulting and data/AI roles.
+
+---
+
+## Tech stack
+
+| Area | Tools |
+|---|---|
+| Language | Python 3.11+ |
+| Data processing | pandas, NumPy |
+| Downloads | httpx (streaming, retries, exponential backoff) |
+| Database | PostgreSQL 16: range partitions, materialised views, window functions, `COPY` bulk loads |
+| Database access & migrations | SQLAlchemy 2, psycopg 3, Alembic |
+| Configuration & validation | YAML config, Pydantic |
+| Machine learning | scikit-learn (HistGradientBoosting, Ridge, permutation importance), joblib |
+| Testing | pytest (unit and PostgreSQL integration tests), respx (HTTP mocking) |
+| Website | HTML, CSS and JavaScript with hand-written SVG charts; light and dark mode; mobile layout |
+| Logging | Structured JSON logs with run IDs |
+
+---
+
+## Data sources
+
+| Source | Used for | Licence |
+|---|---|---|
+| [BTS Airline On-Time Performance](https://www.transtats.bts.gov/) (US Department of Transportation) | Every scheduled domestic flight by reporting carriers: scheduled and actual times, taxi-out, airborne time, taxi-in, delays, cancellations | US government work, public domain |
+| [FAA Aircraft Registry](https://registry.faa.gov/database/ReleasableAircraft.zip) | Aircraft manufacturer, model and year, joined on tail number | US government work, public domain |
+
+Raw downloads (about 350 MB) are not stored in this repository; the pipeline downloads them.
+
+---
+
+## Running it
+
+Requirements: Python 3.11+ and PostgreSQL 16+.
 
 ```bash
-python -m aeroscope.ml.train                  # duration models -> reports/ml/duration_metrics.json, models/
-python -m aeroscope.report.build --refresh    # recompute figures (about 1 min) -> reports/web/index.html
-```
-Leakage guard: features are an allow-list checked against measured-in-flight columns (`tests/unit/test_ml_features.py`).
+python3 -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"
+cp .env.example .env
+createdb aeroscope && createdb aeroscope_test
 
-## Delay findings (Oct 2025 – Sep 2026)
-OTP = completed flights arriving < 15 min late ÷ completed flights (DOT definition).
+python -m aeroscope db-upgrade          # create tables and views
+python -m aeroscope ingest              # download, validate and load Oct 2025 – Sep 2026 (~350 MB)
 
-- **Overall:** 76.8% on time; Feb 2026 best (80.2%), Jul 2026 worst (71.7%); Jan 2026 had the most cancellations (4.7%).
-- **Time of day is the strongest pattern:** 91.5% on time for 05:00 departures, falling steadily to 66.5% by 20:00.
-  Delays propagate through the day. **Late-arriving aircraft cause 40% of all delay minutes**, more than carrier
-  issues (33%), the air traffic system (21%) or weather (6%).
-- **Airlines:** Envoy (80.7%) and Delta (80.7%) lead. Spirit (69.7%), JetBlue (70.9%) and Frontier (72.5%) trail.
-  Spirit and PSA cancel the most (5.2%, 4.9%).
-- **Airports (≥5,000 flights):** Dallas Love (33.5% of departures delayed 15+ min), Fort Lauderdale, Chicago Midway and
-  Nashville have the highest departure-delay rates. Chicago O'Hare, the busiest, has 69.9% OTP.
-- **Distance:** longer flights are *not* later. 2,000+ mile flights arrive 5.4 min late on average vs 9.1 min for
-  short hops, and recover 8.2 min in the air vs 4.8 (schedule padding).
-- **Weather cancels, delays don't:** weather is 6% of delay minutes but 60% of cancellations (81,628 of 135,189).
-- **Aircraft age:** cancellations rise with age (1.1% at 0–4 years → 2.1% at 15–19) and so do carrier-caused delay
-  minutes per flight (4.35 → 6.50 at 20+). OTP shows no clear trend. Fleet age is confounded with airline; see
-  `v_aircraft_age` by carrier.
-
-## Pipeline
-```
-BTS monthly zips ─▶ download (retry, SHA-256, provenance) ─▶ parse (40 of 109 cols, ~3 s/month)
-  ─▶ validate (11 rules) ─▶ COPY into month partition (one transaction per file)
-  ─▶ materialised views ─▶ SQL / CSV / Excel  (FAA registry joined on tail number)
-```
-- **Idempotent:** an unchanged file is skipped; a revised BTS file replaces its month atomically; a corrupt download never touches loaded data.
-- **Measured:** 12 files, 7,057,696 rows, **0 rejected**, 158 delay-cause warnings, 18,465 flights without a tail number.
-  About 7 s to load a month (parse 3.5 s, COPY 2.6 s); the full year took 18 min, mostly download time. Database 1.4 GB.
-- **Registry join:** 99.38% of flights matched an FAA-registered aircraft. 0.36% are not in the current registry (likely sold or re-registered since); 0.26% have no tail number.
-- **Reconciliation:** Excel formulas recompute OTP from counts and match SQL for 12/12 months and 14/14 carriers (evaluated with the `formulas` engine).
-
-## Quick start
-```bash
-python3 -m venv .venv && source .venv/bin/activate && pip install -e ".[dev]"
-cp .env.example .env && createdb aeroscope && createdb aeroscope_test
-python -m aeroscope db-upgrade
-python -m aeroscope ingest                 # Oct 2025 – Sep 2026 (config/aeroscope.yaml); ~350 MB download
-# FAA registry: the site refuses automated downloads. Save
-# https://registry.faa.gov/database/ReleasableAircraft.zip to data/raw/faa/ in a browser, then:
+# The FAA website blocks automated downloads, so download this file in a browser:
+#   https://registry.faa.gov/database/ReleasableAircraft.zip  →  data/raw/faa/
 python -m aeroscope load-faa
-python -m aeroscope export                 # reports/exports/*.csv + reports/excel/AeroScope_Operations.xlsx
-psql aeroscope -f sql/analytics.sql        # every spec question
-psql aeroscope -f sql/data_quality.sql     # provenance, quarantine, gaps, reconciliation
-pytest -q                                  # 33 tests (PostgreSQL ones use aeroscope_test)
+
+python -m aeroscope.ml.train             # train and evaluate the duration model (~1 min)
+python -m aeroscope.site.build --refresh # build the website into reports/site/
+python -m http.server -d reports/site 8000   # open http://localhost:8000
+
+psql aeroscope -f sql/analytics.sql     # the SQL behind each finding
+pytest -q                               # 33 tests
 ```
+
+---
+
+## Repository layout
+
+```
+config/aeroscope.yaml        months to load, source URLs, validation limits, airline names
+src/aeroscope/
+  download.py, bts.py        downloading and parsing the BTS files
+  validate.py, load.py       validation rules and transactional month loads
+  faa.py                     FAA registry import (aircraft columns only)
+  ml/                        features (with the leakage guard) and model training
+  site/                      website data builder and front end (web/)
+  report/                    standalone research report
+migrations/                  database schema (Alembic)
+sql/                         reporting views, analysis queries, data-quality checks
+tests/                       unit and PostgreSQL integration tests
+docs/                        specification, architecture, data dictionary
+```
+
+More detail: [project specification](docs/SPEC.md) · [architecture and design decisions](docs/architecture.md) ·
+[data dictionary](docs/data_dictionary.md).
+
+---
 
 ## Limitations
-- US domestic flights by carriers that report to DOT only. Regional carriers (Envoy, SkyWest, PSA, Republic) fly for mainline brands and are reported separately.
-- Delay causes exist only for flights 15+ min late, as reported by airlines.
-- The FAA registry is a current snapshot (20 Nov 2026), not history. A reused N-number joins to today's aircraft: implausible build years are labelled `suspect` and excluded from age analysis.
-- FAA reference data is uneven: manufacturer names vary ("EMBRAER", "EMBRAER S A", "YABORA…") and seat counts are certification values, not cabin layouts. Model comparisons are also confounded by airline.
-- **Privacy:** the registry contains owners' names and addresses. AeroScope reads only aircraft columns (allow-list, enforced by a test).
-- Power BI dashboard: not built yet (needs Windows).
 
-## Status
-| Phase | State |
-|---|---|
-| Phase 1: ingest, validation, PostgreSQL, SQL, Excel | done |
-| Power BI | pending (Windows) |
-| Phase 2: flight-duration prediction (Q4) | done (honest negative result) |
-| Research report (web) | done |
-| OPDI (European volumes) | optional |
+- Covers domestic flights by airlines that report to the US Department of Transportation. International, cargo, charter
+  and private flights are not included.
+- Flight times are reported by airlines. Weather and wind are not in the data, which limits the duration model.
+- The FAA registry is a current snapshot. A tail number reassigned since a flight would match today's aircraft, so
+  implausible aircraft ages are excluded from the age analysis.
+- Twelve months is a single seasonal cycle, so seasonal effects can't be separated from one-off events such as the
+  January 2026 storm.
+
+---
+
+## Background
+
+AeroScope started as a fare-price project. While building its pipeline I found that real, current fare data isn't
+available to individuals through legitimate channels: the main free API had been retired, and the remaining live APIs
+are invite-only or require a verified business. Rather than use scraped or simulated prices, I changed the question to flight operations,
+where official data is public, detailed and published monthly, and kept the pipeline design.
