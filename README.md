@@ -7,6 +7,16 @@ when and why flights are late or cancelled, and (Phase 2) whether late arrivals 
 All data is real and official: **BTS Airline On-Time Performance** and the **FAA Aircraft Registry**
 (both US government, public domain). Spec: [docs/SPEC.md](docs/SPEC.md).
 
+## Interactive case-study site
+`python -m aeroscope.site.build --refresh` builds a static site in `reports/site/` (deploy the folder as-is):
+- **Overview:** the four questions and answers, and how the project pivoted from fare data (FareScope) to flight operations.
+- **Dashboard:** month / airline / airport filters over pre-aggregated cubes of all 7M flights (exact for any combination), plus a route explorer with duration distribution, variance by phase and the jet-stream comparison.
+- **How it's built:** a clickable pipeline with measured numbers, the 12 validation rules with real counts, SHA-256 provenance per file, partition sizes, tests, the SQL behind the findings, bugs caught, and design decisions.
+- **Model:** chronological split, allowed vs forbidden features, baselines, and a "predict a flight" widget (the trained model's predictions, precomputed for the 150 busiest routes).
+- **For roles:** a "View as" lens that highlights what matters for systems, business, operations, consulting and data/AI roles.
+
+Preview locally: `python -m http.server -d reports/site 8000`.
+
 ## Research report
 **Focus: Air Traffic & Operational Efficiency.** A standalone web report (`reports/web/index.html`, no external
 dependencies, light and dark mode, a table view for every chart) answers:

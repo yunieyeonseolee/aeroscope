@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-11-23T03:10:40.409102+00:00",
+ "generated_at": "2026-11-23T03:27:43.924101+00:00",
  "target": "actual_elapsed_min",
  "train_period": [
   "2025-10-01",
@@ -47,7 +47,7 @@
    "bias": 0.03974535755551553,
    "r2": 0.9557431818823632,
    "within_10_min": 0.6170253018903354,
-   "fit_seconds": 2.0
+   "fit_seconds": 1.9
   },
   "gradient_boosting": {
    "mae": 9.955090391423445,
@@ -56,7 +56,7 @@
    "bias": -2.6351037510227298,
    "r2": 0.9557849346403045,
    "within_10_min": 0.6608027536860058,
-   "fit_seconds": 27.1
+   "fit_seconds": 25.7
   }
  },
  "error_by_distance": {
@@ -114,5 +114,5 @@
   "month": 0.012,
   "aircraft_age": 0.0
  },
- "seconds": 47.0
+ "seconds": 43.8
 }

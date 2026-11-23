@@ -55,6 +55,8 @@ def main() -> dict:
     tr = load_frame(eng, *TRAIN, seed=0.11)
     te = load_frame(eng, *TEST, seed=0.22)
     add_train_encodings(tr, te)
+    # Captured BEFORE rare airports are collapsed to "OTHER", so every route keeps its own median.
+    route_median = tr.groupby(["origin", "dest"])[TARGET].median().to_dict()
     encode_categoricals(tr, te)
     y_tr, y = tr[TARGET].to_numpy(float), te[TARGET].to_numpy(float)
     out = {"generated_at": datetime.now(UTC).isoformat(), "target": TARGET, "train_period": TRAIN[:2], "test_period": TEST[:2],
@@ -100,7 +102,12 @@ def main() -> dict:
         {f: round(float(v), 3) for f, v in zip(FEATURES, imp.importances_mean)}.items(), key=lambda kv: -kv[1]))
 
     (ROOT / "models").mkdir(exist_ok=True)
-    joblib.dump(hgb, ROOT / "models" / "duration_hgb.joblib")
+    # Save everything needed to score new rows exactly as in training: the model, the category
+    # levels (rare levels map to "OTHER") and the training-period route medians.
+    bundle = {"model": hgb, "features": FEATURES, "categories": {c: list(tr[c].cat.categories) for c in CATEGORICAL},
+              "route_median": route_median,
+              "padding_min": bias, "train_period": TRAIN[:2], "test_period": TEST[:2]}
+    joblib.dump(bundle, ROOT / "models" / "duration_hgb.joblib")
     out["seconds"] = round(time.time() - t0, 1)
     rep = ROOT / "reports" / "ml"
     rep.mkdir(parents=True, exist_ok=True)

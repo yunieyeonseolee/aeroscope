@@ -11,3 +11,4 @@ reports/exports/*.csv
 ~$*.xlsx
 .DS_Store
 models/
+reports/site/
